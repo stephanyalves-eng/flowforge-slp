@@ -1,0 +1,37 @@
+{
+  "assumptions": [
+    "All values are synthetic assumptions; none is a measurement of a real plant.",
+    "Departments are axis-aligned rectangles, 19 m deep, without rotation.",
+    "Slots are derived from the baseline arrangement; baseline is illustrative, not optimized.",
+    "Flows are derived from routing; each product's demand is conserved on every edge.",
+    "Scrap is zero; rework_rate is recorded per operation but generates no extra flow yet.",
+    "Qualitative REL entries are unreviewed placeholders awaiting human review.",
+    "The 160 m2 not allocated to departments is NOT a validated circulation/safety allowance."
+  ],
+  "config_hash": "11fc6a1acb50c557c8d2b5916e3d888612dd52f2d4235da29a59e61dc7595d15",
+  "currency": "USD",
+  "dataset_id": "FF-SLP-001",
+  "disclaimer": "Synthetic data generated from documented assumptions. It is NOT a measurement of any real facility.",
+  "generated_at": "2026-11-22T00:00:00Z",
+  "generator": "flowforge.data.generator",
+  "generator_version": "0.1.0",
+  "is_synthetic": true,
+  "random_seed": 20261122,
+  "schema_version": "1.0.0",
+  "units": {
+    "*_h": "hour",
+    "*_m": "metre",
+    "*_m2": "square metre",
+    "*_min": "minute",
+    "batch_size_units": "units/batch",
+    "demand_per_day": "units/day",
+    "handling_cost_per_unit_m": "currency/(unit*m)",
+    "mtbf_h": "hours between failures",
+    "mttr_h": "hours to repair",
+    "process_time_min_per_unit": "min/unit",
+    "rework_rate": "fraction in [0, 1)",
+    "setup_time_min_per_batch": "min/batch",
+    "trips_per_day": "trips/day",
+    "units_per_trip": "units/trip"
+  }
+}

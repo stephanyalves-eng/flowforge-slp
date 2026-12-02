@@ -1,0 +1,8 @@
+# Parameters for the FUTURE optimization engines (not implemented in the Foundation phase).
+# Weights below are unvalidated placeholders pending sensitivity analysis.
+random_seed: 20261122
+alpha_handling: 1.0
+beta_relationship: 1.0
+gamma_relocation: 1.0
+solver_time_limit_s: 60.0
+relationship_weights: {A: 16.0, E: 8.0, I: 4.0, O: 2.0, U: 0.0, X: -16.0}

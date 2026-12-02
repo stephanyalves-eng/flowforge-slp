@@ -1,0 +1,34 @@
+# Architecture
+
+FlowForge SLP is a **modular monolith**: one deployable package, `flowforge`, with domain modules
+that communicate through explicit, versioned data contracts (`flowforge.core.schemas`).
+
+```text
+Presentation   app/ (Streamlit), flowforge.ui
+Application    flowforge.reporting, scenario/experiment orchestration (future)
+Domain         slp | geometry | optimization | simulation | analytics
+Data           flowforge.data (generator, ingestion, export)   CSV / Parquet / DuckDB
+Core           flowforge.core (schemas, units, config, provenance, validation)
+```
+
+| Module | Responsibility | Status |
+|---|---|---|
+| `core` | Pydantic schemas, units, YAML config models, hashing, cross-table validation | Implemented, tested |
+| `data` | Synthetic generator, CSV/Parquet export with checksummed manifest, ingestion | Implemented, tested |
+| `geometry` | Slot/layout feasibility with Shapely (overlap, bounds, fit, fixed, hard separation) | Partial (feasibility only) |
+| `slp` | From-To, REL chart, relationship graph | Not implemented (Phase 2) |
+| `optimization` | Objective, CRAFT, CP-SAT, scenarios | Not implemented (Phase 3) |
+| `simulation` | SimPy DES, replications, statistics | Not implemented (Phase 4) |
+| `analytics` | KPIs, financials | Not implemented |
+| `reporting` | BI exports, reports | Not implemented |
+| `ui` / `app/` | Streamlit | Placeholder page only |
+
+## Rules
+- `core` imports nothing from sibling modules. Domain modules import `core`; `data` composes `core` and `geometry`.
+- Simulation and optimization stay independent; the UI calls services and contains no engine.
+- Experiments are immutable records (`Experiment`) holding config hash, seed set and model/schema versions.
+
+## Reproducibility
+Every random draw descends from `random_seed` via `numpy.random.SeedSequence.spawn`, one stream per
+table. Timestamps in datasets come from configuration, never the wall clock, so exports are
+byte-identical across runs (verified by `tests/integration/test_export_roundtrip.py` and CI).

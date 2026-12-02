@@ -1,0 +1,28 @@
+# FlowForge SLP
+
+Industrial facility layout optimization using Systematic Layout Planning, mathematical
+optimization, and discrete-event simulation.
+
+**Status: Foundation (Phase 1).** Typed schemas, validation, a reproducible synthetic dataset
+generator, docs, and CI exist. The SLP, optimization and simulation engines are **not
+implemented yet**. All data is **synthetic**; nothing here is a measurement of a real plant.
+
+## Quick start
+
+```powershell
+uv sync
+uv run pytest
+uv run python scripts/generate_dataset.py --out data/synthetic/FF-SLP-001
+```
+
+Quality gates: `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy`, `uv run pytest`.
+
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [Data dictionary](docs/data-dictionary.md)
+- [Methodology](docs/methodology.md) · [Limitations](docs/limitations.md)
+- [Dependency licenses](docs/licenses.md) · [Decision log](docs/decisions.md)
+- Strategy: [Technical Blueprint](FlowForge_SLP_Technical_Blueprint.md)
+
+Agents: see [AGENTS.md](AGENTS.md).

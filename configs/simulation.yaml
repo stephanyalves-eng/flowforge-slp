@@ -1,0 +1,6 @@
+# Parameters for the FUTURE simulation engine (not implemented in the Foundation phase).
+base_seed: 20261122
+replications: 30          # initial plan from the blueprint; to be adjusted by precision analysis
+warmup_h: 0.0             # to be justified from data when the engine exists
+horizon_h: 320.0          # 20 days x 2 shifts x 8 h
+common_random_numbers: true
