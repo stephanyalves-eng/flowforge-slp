@@ -16,6 +16,7 @@ Python reference computed from `dashboards/exports/ff-slp-002` (study S3-K3 in f
 | Focus Throughput | 842.4333 |
 | Focus Lead Time h | 27.0977 |
 | Focus Queue Time h | 20.9580 |
+| Focus Transit Time min | 11.8420 |
 | Focus Transporter Utilization | 0.1746 |
 | Focus Empty Distance m | 6,651.3325 |
 | Focus Loaded m | 7,225.1075 |
@@ -24,3 +25,13 @@ Python reference computed from `dashboards/exports/ff-slp-002` (study S3-K3 in f
 | Flow Units | 7,810.0000 |
 | Avg Routed Distance m | 18.4223 |
 | Baseline Cost per Day | 707.8058 |
+
+Transit time (S3-K3 selected in the Scenario slicer, paired against S0; values in minutes per batch):
+
+| Measure | Expected |
+|---|---|
+| Transit Time min Mean | 11.8420 |
+| Transit Time Diff vs S0 min | -0.8235 |
+| Transit Time Diff CI Low min | -0.8405 |
+| Transit Time Diff CI High min | -0.8064 |
+| Transit Time Diff Significant | Interval excludes 0 |
