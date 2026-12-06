@@ -36,3 +36,9 @@
 - **Input data unchanged despite overload.** D05/D06 are overloaded at 16 h/day. I reported it and added a declared 3-shift sensitivity calendar instead of editing demand or capacities.
 - **Hard failures:** conservation and capacity checks raise errors rather than reporting results from an inconsistent run.
 - **`SimulationConfig` extended** (calendar, variability, transport parameters, confidence level); loaded by `load_simulation_config`.
+
+## Bottleneck and S4 decisions
+- **What-if capacity is a dataset copy** (`simulation/whatif.py`, ids `WHATIF-*`); the generated data and committed CSVs are not changed. Extra machines copy the department's MTBF/MTTR.
+- **Capacity target:** minimal added machines so offered load <= 85%; an arbitrary planning target, not derived from data.
+- **S4 = uniform demand scaling** of products and flows together, with re-optimization and cross-evaluation of the nominal S2 layout (regret). Normalizers are recomputed per factor, so Z is only compared within a factor.
+- **Demand range:** optimization over x0.5 to x1.5 (cheap); simulation only at x0.8, x1, x1.2 in both calendars (runtime).

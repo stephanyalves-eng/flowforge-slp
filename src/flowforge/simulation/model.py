@@ -241,6 +241,7 @@ def simulate_replication(
     lead: list[float] = []
     cycle: list[float] = []
     queue_wait: list[float] = []
+    dept_wait: dict[str, list[float]] = {d: [] for d in machines}
     transport_wait: list[float] = []
     completed_units = {"units": 0.0}
     dist_loaded = {"m": 0.0, "cost": 0.0}
@@ -315,6 +316,8 @@ def simulate_replication(
                 max_in_use[f"operator:{d}"] = max(max_in_use[f"operator:{d}"], operators[d].count)
             o_start = env.now
             waited += o_start - asked
+            if o_start >= warmup:
+                dept_wait[d].append(o_start - asked)
             if first_start is None:
                 first_start = o_start
             attempts = 1 + int(reworks[idx])
@@ -388,6 +391,8 @@ def simulate_replication(
         metrics[f"machine_downtime_share_{d}"] = machine_down[d].total / (
             window_h * inputs.machine_capacity[d]
         )
+    for d, waits in dept_wait.items():
+        metrics[f"queue_wait_h_mean_{d}"] = float(np.mean(waits)) if waits else math.nan
     for d, w in operator_busy.items():
         metrics[f"operator_utilization_{d}"] = w.total / (window_h * inputs.operator_capacity[d])
 

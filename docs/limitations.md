@@ -25,7 +25,7 @@
 - CP-SAT optimality is proven for the integer-scaled model (bounded rounding error), within the slot
   discretization; it is not optimality for the real plant.
 - Layouts are restricted to the predefined slots; continuous placement is not modelled.
-- S4 (demand sensitivity scenario) is not implemented.
+- S4 scales all products' demand together; non-uniform demand shifts are not covered (see `docs/bottleneck-and-s4-report.md`).
 - Solver runtime is machine dependent; reported runtimes are observations, not guarantees.
 
 ## Simulation (Phase 4)

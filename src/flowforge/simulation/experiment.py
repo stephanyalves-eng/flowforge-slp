@@ -189,7 +189,9 @@ def run_experiment(
                     )
     reps = pd.DataFrame(rows)
     metrics = [m for m in KEY_METRICS if m in reps.columns] + sorted(
-        c for c in reps.columns if c.startswith(("machine_utilization_", "operator_utilization_"))
+        c
+        for c in reps.columns
+        if c.startswith(("machine_utilization_", "operator_utilization_", "queue_wait_h_mean_"))
     )
     return ExperimentOutput(
         replications=reps,
@@ -203,7 +205,7 @@ def run_experiment(
 
 
 def _unit(metric: str) -> str:
-    if metric.endswith("_h_mean"):
+    if "_h_mean" in metric:
         return "h"
     if "utilization" in metric or "share" in metric:
         return "fraction"
