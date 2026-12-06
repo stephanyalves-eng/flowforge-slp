@@ -1,8 +1,9 @@
 """Simulate the optimization scenarios on FF-SLP-002 (SimPy, replications, CRN).
 
 Inputs come only from the dataset: demand, routings, process/setup times, rework rates,
-MTBF/MTTR, resource capacities, shift calendar and working days. The data contains no transport
-speed, so moves take no time; each layout still pays its routed distance and handling cost.
+MTBF/MTTR, resource capacities, transporter speed and load/unload time, shift calendar and working
+days. Each move takes load/unload + routed distance / speed and the vehicle returns empty over the
+same distance, so the layout changes lead time, queues and transporter load.
 All inputs are SYNTHETIC (fictitious).
 """
 
@@ -35,6 +36,8 @@ HEADLINE = (
     "queue_time_h_mean",
     "wip_units_mean",
     "batches_in_system_end",
+    "transport_wait_h_mean",
+    "transporter_utilization",
     "loaded_distance_m_per_day",
     "handling_cost_per_day",
 )
@@ -143,10 +146,10 @@ def main(argv: list[str] | None = None) -> int:
     lines = [
         "# Simulation report: FF-SLP-002 scenarios",
         "",
-        "> SYNTHETIC (fictitious) data. Only dataset information is used: the data has no "
-        "transport speed or process-time variability, so moves take no time and process times "
-        "are deterministic. Randomness comes from Poisson demand, machine failures (MTBF/MTTR) "
-        "and rework.",
+        "> SYNTHETIC (fictitious) data. Only dataset information is used: transport speed and "
+        "load/unload time are dataset values (also fictitious); the data has no process-time "
+        "variability, so process times are deterministic. Randomness comes from Poisson "
+        "demand, machine failures (MTBF/MTTR) and rework.",
         "",
         "Handling cost per day of each layout in the optimization (planned): "
         + ", ".join(

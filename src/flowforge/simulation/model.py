@@ -14,10 +14,12 @@ Model (assumptions and limits are listed in docs/simulation-model.md):
   gives only the means). A repair waits for the running batch and removes ``capacity`` units.
 * Working calendar and horizon come from the plant data (shifts, shift hours, working days).
   Simulated time counts working hours only.
-* Transport: the data contains no vehicle speed or load/unload times, so by default moves take
-  no time. Each move still records the routed distance of the layout and the handling cost
-  (``batch size x distance x cost per unit-metre`` from the flows). ``SimOptions`` can switch on
-  a transport time model for what-if studies; nothing in the data supports any particular value.
+* Transport: every move between departments seizes one transporter (pool capacity from the
+  data), takes ``load_unload + routed distance / speed`` and the vehicle then returns empty over
+  the same distance (structural round trip). Speed and load/unload come from the transporter
+  resource of the dataset (schema 1.1.0); a dataset without them gives zero-time moves. Each move
+  also records the routed distance and the handling cost (``batch size x distance x cost per
+  unit-metre`` from the flows). ``SimOptions`` can override the dataset values for what-if work.
 
 Common random numbers: every random draw comes from a stream keyed by the product (arrivals,
 rework, per-batch sub-seed) or by the machine (failures), never by event order, so the same seed
@@ -29,7 +31,7 @@ from __future__ import annotations
 import math
 import zlib
 from collections.abc import Generator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 import simpy
@@ -47,9 +49,9 @@ class SimOptions:
     """Optional what-if switches. All defaults mean 'only what the data contains'."""
 
     process_time_cv: float = 0.0  # gamma CV of process time; 0 = deterministic (data)
-    transport_speed_m_s: float | None = None  # None: moves take no time (no data on speed)
-    load_unload_min: float = 0.0  # used only with a transport speed
-    empty_return_factor: float = 0.0  # used only with a transport speed
+    transport_speed_m_s: float | None = None  # None: use the dataset's transporter speed
+    load_unload_min: float | None = None  # None: use the dataset's value
+    empty_return_factor: float | None = None  # None: 1.0 (empty return over the same distance)
     max_rework_attempts: int | None = None  # None: unbounded geometric (needs rate < 1)
 
 
@@ -134,6 +136,8 @@ def build_sim_inputs(
     operator_cap: dict[str, int] = {}
     failures: list[FailureSpec] = []
     transporters = 0
+    speeds: set[float] = set()
+    loads: set[float] = set()
     for r in ds.resources:
         if r.resource_type is ResourceType.MACHINE and r.department_id is not None:
             machine_cap[r.department_id] = machine_cap.get(r.department_id, 0) + r.capacity
@@ -145,8 +149,26 @@ def build_sim_inputs(
             operator_cap[r.department_id] = operator_cap.get(r.department_id, 0) + r.capacity
         elif r.resource_type is ResourceType.TRANSPORTER:
             transporters += r.capacity
-    if opts.transport_speed_m_s is not None and transporters < 1:
+            if r.speed_m_s is not None:
+                speeds.add(r.speed_m_s)
+            if r.load_unload_min is not None:
+                loads.add(r.load_unload_min)
+    if len(speeds) > 1 or len(loads) > 1:
+        raise ValueError("transporters with different speeds/load times are not supported")
+    speed = (
+        opts.transport_speed_m_s
+        if opts.transport_speed_m_s is not None
+        else next(iter(speeds), None)
+    )
+    if speed is not None and transporters < 1:
         raise ValueError("a transport time model needs at least one transporter in the data")
+    load_min = opts.load_unload_min if opts.load_unload_min is not None else next(iter(loads), 0.0)
+    opts = replace(
+        opts,
+        transport_speed_m_s=speed,
+        load_unload_min=load_min,
+        empty_return_factor=1.0 if opts.empty_return_factor is None else opts.empty_return_factor,
+    )
 
     flow_cost = {(f.product_id, f.from_id, f.to_id): f.handling_cost_per_unit_m for f in ds.flows}
     dist: dict[tuple[str, str], float] = {}
@@ -326,7 +348,9 @@ def simulate_replication(
         if not timed_transport:
             return
         assert opts.transport_speed_m_s is not None
+        assert opts.load_unload_min is not None and opts.empty_return_factor is not None
         travel_h = dist / opts.transport_speed_m_s / 3600.0
+        empty_h = travel_h * opts.empty_return_factor
         requested = env.now
         req = transport.request()
         yield req
@@ -336,7 +360,7 @@ def simulate_replication(
         yield env.timeout(opts.load_unload_min / MIN_PER_H + travel_h)
 
         def give_back() -> Generator[simpy.Event, None, None]:
-            yield env.timeout(travel_h * opts.empty_return_factor)
+            yield env.timeout(empty_h)
             transport_busy.add(start, env.now)
             transport.release(req)
 

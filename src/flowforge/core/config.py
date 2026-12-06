@@ -86,6 +86,8 @@ class ResourceSpec(FFModel):
     machines_per_department: dict[Identifier, int]
     operators_per_department: dict[Identifier, int]
     transporters: int = Field(ge=0)
+    transporter_speed_m_s: PositiveFloat | None = None  # dataset value (fictitious), schema 1.1.0
+    transporter_load_unload_min: NonNegFloat | None = None
     mtbf_h_range: Range
     mttr_h_range: Range
 

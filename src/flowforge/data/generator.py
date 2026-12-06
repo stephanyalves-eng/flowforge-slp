@@ -213,6 +213,8 @@ def generate_dataset(cfg: PlantConfig) -> FlowForgeDataset:
                 resource_id=f"RES-{r_n:03d}",
                 resource_type=ResourceType.TRANSPORTER,
                 capacity=cfg.resources.transporters,
+                speed_m_s=cfg.resources.transporter_speed_m_s,
+                load_unload_min=cfg.resources.transporter_load_unload_min,
             )
         )
 

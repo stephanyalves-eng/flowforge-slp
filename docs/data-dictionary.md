@@ -1,4 +1,6 @@
-# Data dictionary (schema version 1.0.0)
+# Data dictionary (schema version 1.1.0)
+
+Change log: 1.1.0 adds optional `speed_m_s` and `load_unload_min` to transporter resources (fields optional; 1.0.0 files are rejected by the strict version check and must be regenerated with `scripts/generate_dataset.py`).
 
 All tables are immutable Pydantic models in `src/flowforge/core/schemas.py` and are exported as CSV
 and Parquet by `flowforge.data.export`. Units are encoded in field names. Currency is set in
@@ -13,7 +15,7 @@ provenance (`USD` in FF-SLP-001, synthetic).
 | relationships | relation_id | department_a < department_b, closeness (A/E/I/O/U/X), reason_code, reason, source, reviewed, hard_constraint, min_separation_m (m) |
 | slots | slot_id | x_m, y_m, width_m, height_m (m, lower-left origin), access_x_m, access_y_m (m, on slot boundary, on a corridor) |
 | layouts | layout_id + department_id | scenario_id, slot_id |
-| resources | resource_id | resource_type (machine/operator/transporter), department_id (None for plant-wide), capacity (count), mtbf_h, mttr_h (h, machines only) |
+| resources | resource_id | resource_type (machine/operator/transporter), department_id (None for plant-wide), capacity (count), mtbf_h, mttr_h (h, machines only), speed_m_s (m/s) and load_unload_min (min per move), transporters only |
 | experiments | experiment_id | scenario_id, layout_id, config_hash (SHA-256), seed_set, model_version, schema_version, created_at, solver_params |
 | simulation_results | result_id | experiment_id, replication_id, seed, metric, value, unit |
 | plant.json | plant_id | width_m, height_m, shifts_per_day, shift_duration_h, working_days_per_month, corridors, obstacles |

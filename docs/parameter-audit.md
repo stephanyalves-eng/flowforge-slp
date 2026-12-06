@@ -21,7 +21,8 @@ safety limit) is kept and labelled as such.
 | Relocation budget of S3 | 2 | none | **removed**; the full cost/relocation frontier is reported |
 | CRAFT iteration cap | 100 | none | **removed**; runs to the local optimum |
 | Process time variability (CV) | 0.2 | none (the data has point values) | **removed**; process times are deterministic. Optional what-if only (`SimOptions`) |
-| Transport speed, load/unload time, empty return | 1 m/s, 1 min, 1.0 | none | **removed**; moves take no time. Distance and handling cost are still recorded. Optional what-if only |
+| Transport speed, load/unload time | 1 m/s, 1 min (script constants) | **now in the dataset** (schema 1.1.0): transporter `speed_m_s` 1.5, `load_unload_min` 1.0 (fictitious values) | **moved into the data**; the simulation reads them from the transporter resource. `SimOptions` may override for what-if |
+| Empty return of the vehicle | 1.0 | structural (a vehicle must come back) | kept as a documented structural assumption: empty return over the same distance |
 | Rework attempt cap | 3 | none | **removed**; rework is geometric with the data rate (needs rate < 1) |
 | 3-shift sensitivity calendar | 24 h/day | none | **removed** |
 | Capacity target "offered load <= 85%" | 0.85 | none | **replaced** by the stability condition offered load < 1 and an explicit ladder |
@@ -37,10 +38,12 @@ up/down times are the minimal-information choice for a given mean rate; they are
 convention, stated in `docs/simulation-model.md`, not a measured distribution.
 
 ## Consequence of removing what the data does not support
-- The layout reaches the simulation only through distance and handling cost. **The data has no
-  vehicle speed, so no layout can change lead time or throughput in this model**, and the simulation
-  shows exactly that (paired differences of exactly 0). Time effects of layout would need a speed in
-  the dataset (a versioned schema change), not a guessed constant.
+- The layout reaches the simulation through distance (handling cost) and, since schema 1.1.0, through
+  the transporter speed and load/unload time stored in the dataset: moves take
+  `load/unload + distance / speed`, so layouts can change lead time, WIP and transporter load. The
+  effect found is real but small (S2 saves 0.013 h of 27 h lead time) because transport is lightly
+  loaded and queueing at D05/D06 dominates. Speed and load/unload are fictitious dataset values,
+  not measurements.
 - The optimum moves from "relocate 3 departments" (old weighted objective) to "relocate 7"
   (cheapest handling cost without any price on moving); the frontier shows the cheaper-to-implement
   alternatives.

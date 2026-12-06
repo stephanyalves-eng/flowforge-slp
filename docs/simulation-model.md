@@ -10,7 +10,7 @@ separate from the optimization code: it reads only the dataset and a layout id.
 - **Rework:** after each processing the step repeats with probability `rework_rate` (geometric number of repeats, no cap).
 - **Downtime:** exponential up/down times with the data means `mtbf_h`/`mttr_h`. Repair is non-preemptive: it waits for the running batch and removes the resource's capacity from the department pool.
 - **Calendar:** `working_hours_per_day = shifts_per_day x shift_duration_h` and horizon `= working_days_per_month x working_hours_per_day`, both from the plant data. Time counts working hours only; nights are not simulated.
-- **Transport:** the data has no vehicle speed, so moves take no time. Each move records the routed distance of the layout and the handling cost (`batch size x distance x cost per unit-metre` of the matching flow). `SimOptions` can add a transport time model, gamma process variability or a rework cap for what-if and verification only.
+- **Transport:** each move seizes one vehicle of the transporter pool (capacity from the data), takes `load_unload_min + routed distance / speed_m_s` (both from the transporter resource, schema 1.1.0) and the vehicle then returns empty over the same distance (structural). A dataset without speed gives zero-time moves. Each move also records the routed distance and handling cost (`batch size x distance x cost per unit-metre`). `SimOptions` can override the speed/load/unload or add gamma process variability or a rework cap for what-if and verification only.
 
 ## Experimental protocol
 - Terminating simulation from an empty plant, warm-up 0 h. Warm-up truncation is implemented and tested but not used: the base data is overloaded, so there is no steady state.
@@ -37,7 +37,7 @@ separate from the optimization code: it reads only the dataset and a layout id.
 - Determinism, seed sensitivity, CRN (same demand under different layouts), CI and paired-difference arithmetic.
 
 ## Limitations
-- No time effect of layout (no vehicle speed in the data); see `docs/parameter-audit.md`.
+- Layout time effect depends on fictitious transporter values; one pooled fleet, no vehicle breakdowns; see `docs/parameter-audit.md`.
 - Process times are deterministic because the data has point values; failures and demand use exponential/Poisson families for the given means (a convention, not a measurement).
 - Machine pools are shared per department, not individual machines; failures take capacity out of the pool.
 - Transporters are not modelled in the default model; no buffer limits (no blocking or starvation), FIFO queues, no dispatching rules.

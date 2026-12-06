@@ -87,6 +87,8 @@ resources:
   machines_per_department: {D01: 1, D02: 1, D03: 2, D04: 3, D05: 1, D06: 4, D07: 2, D08: 2, D09: 1, D10: 1}
   operators_per_department: {D01: 2, D02: 2, D03: 3, D04: 4, D05: 2, D06: 8, D07: 3, D08: 3, D09: 2, D10: 2}
   transporters: 3                 # forklifts / carts shared by the whole plant
+  transporter_speed_m_s: 1.5      # fictitious dataset value (loaded travel speed)
+  transporter_load_unload_min: 1.0  # fictitious dataset value (per move)
   mtbf_h_range: [80, 200]
   mttr_h_range: [0.5, 3.0]
 

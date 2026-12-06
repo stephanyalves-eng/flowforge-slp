@@ -40,6 +40,7 @@ HEAD = (
     "queue_time_h_mean",
     "wip_units_mean",
     "batches_in_system_end",
+    "transporter_utilization",
     "handling_cost_per_day",
 )
 
@@ -83,8 +84,8 @@ def main(argv: list[str] | None = None) -> int:
         "# Bottleneck and S4 report: FF-SLP-002",
         "",
         "> SYNTHETIC (fictitious) data. Only dataset information is used. Added machines are "
-        "HYPOTHETICAL copies of existing ones (ids `WHATIF-*`). The data has no transport speed, "
-        "so layouts change distance and handling cost but not times.",
+        "HYPOTHETICAL copies of existing ones (ids `WHATIF-*`). Transport speed and load/unload "
+        "time are (fictitious) dataset values, so layouts change times as well as distance.",
         "",
         f"Calendar from the plant data: {inp0.working_hours_per_day:g} working h/day, horizon "
         f"{inp0.horizon_h:g} h; {cfg.replications} replications; CRN; "

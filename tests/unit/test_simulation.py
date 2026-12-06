@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -72,6 +73,8 @@ def with_resources(
     ds: FlowForgeDataset,
     mtbf: dict[str, tuple[float, float]] | None = None,
     transporters: int = 1,
+    speed: float | None = None,
+    load_unload: float | None = None,
 ) -> FlowForgeDataset:
     res: list[Resource] = []
     for i, d in enumerate(("D01", "D02", "D03"), start=1):
@@ -87,7 +90,13 @@ def with_resources(
             )
         )
     res.append(
-        Resource(resource_id="T1", resource_type=ResourceType.TRANSPORTER, capacity=transporters)
+        Resource(
+            resource_id="T1",
+            resource_type=ResourceType.TRANSPORTER,
+            capacity=transporters,
+            speed_m_s=speed,
+            load_unload_min=load_unload,
+        )
     )
     return ds.model_copy(update={"resources": tuple(res)})
 
@@ -441,3 +450,80 @@ def test_offered_load_counts_unbounded_rework(tiny_dataset: FlowForgeDataset) ->
             "L-S0",
             c,
         )
+
+
+# ---------------------------------------------------------------- transport time from the data
+def test_transport_time_comes_from_the_dataset(tiny_dataset: FlowForgeDataset) -> None:
+    ds = with_resources(single_product(tiny_dataset, demand=10.0), speed=2.0, load_unload=0.5)
+    c = cfg()
+    inp = build_sim_inputs(ds, "L-S0", c)  # no options: the dataset defines the model
+    assert inp.options.transport_speed_m_s == 2.0
+    assert inp.options.load_unload_min == 0.5
+    out = simulate_replication(inp, c, seed=3, trace=True)
+    assert out.traces
+    expected_h = 3 * 10 / 60 + 2 * 0.5 / 60 + (10 + 12) / 2.0 / 3600
+    leads = [t.completion_h - t.arrival_h for t in out.traces if t.completion_h is not None]
+    assert min(leads) == pytest.approx(expected_h, abs=1e-9)
+
+
+def test_layout_distance_changes_lead_time_by_distance_over_speed(
+    tiny_dataset: FlowForgeDataset,
+) -> None:
+    speed = 2.0
+    ds = with_resources(single_product(tiny_dataset, demand=10.0), speed=speed, load_unload=0.0)
+    c = cfg()
+    near = build_sim_inputs(ds, "L-S0", c)
+    far = replace(near, distance_m={k: v + 30.0 for k, v in near.distance_m.items()})
+
+    def first_lead(inp: SimInputs) -> float:
+        out = simulate_replication(inp, c, seed=3, trace=True)
+        assert out.traces
+        t = out.traces[0]
+        assert t.completion_h is not None
+        return t.completion_h - t.arrival_h
+
+    # two moves, each 30 m longer: isolated batch, so no queueing
+    assert first_lead(far) - first_lead(near) == pytest.approx(2 * 30.0 / speed / 3600, abs=1e-9)
+
+
+def test_transport_pool_becomes_a_bottleneck_when_slow(tiny_dataset: FlowForgeDataset) -> None:
+    base = single_product(tiny_dataset, demand=160.0, batch=10)  # 1 batch / h
+    c = cfg()
+    fast = simulate_replication(
+        build_sim_inputs(with_resources(base, speed=10.0, load_unload=0.0), "L-S0", c), c, 3
+    )
+    slow = simulate_replication(
+        build_sim_inputs(with_resources(base, speed=0.01, load_unload=0.0), "L-S0", c), c, 3
+    )
+    assert slow.metrics["transporter_utilization"] > fast.metrics["transporter_utilization"]
+    assert slow.metrics["transport_wait_h_mean"] > fast.metrics["transport_wait_h_mean"]
+
+
+def test_conflicting_transporter_speeds_are_rejected(tiny_dataset: FlowForgeDataset) -> None:
+    ds = with_resources(tiny_dataset, speed=1.0)
+    extra = Resource(
+        resource_id="T2", resource_type=ResourceType.TRANSPORTER, capacity=1, speed_m_s=2.0
+    )
+    ds = ds.model_copy(update={"resources": (*ds.resources, extra)})
+    with pytest.raises(ValueError, match="different speeds"):
+        build_sim_inputs(ds, "L-S0", cfg())
+
+
+def test_speed_is_only_valid_for_transporters() -> None:
+    with pytest.raises(ValueError, match="only supported for transporters"):
+        Resource(
+            resource_id="M1",
+            resource_type=ResourceType.MACHINE,
+            department_id="D01",
+            capacity=1,
+            speed_m_s=1.0,
+        )
+
+
+def test_committed_datasets_define_transporter_speed() -> None:
+    from flowforge.data.ingestion import load_dataset
+
+    for name in ("FF-SLP-001", "FF-SLP-002"):
+        ds = load_dataset(ROOT / "data" / "synthetic" / name)
+        t = [r for r in ds.resources if r.resource_type is ResourceType.TRANSPORTER]
+        assert t and all(r.speed_m_s and r.load_unload_min is not None for r in t)
