@@ -32,7 +32,7 @@ All data is synthetic and fictitious.
 | ![Scenario Comparison](docs/images/app-scenario-comparison.png) | ![Simulation Lab](docs/images/app-simulation-lab.png) |
 | Scenario Comparison | Simulation Lab |
 
-**Power BI report** (built from `dashboards/powerbi`)
+**Power BI report** ([open the published report](https://app.powerbi.com/view?r=eyJrIjoiYmI3MjJjYmItZGI3MS00ZmY5LWFmZWYtYTdjYjVlYjgzYTMzIiwidCI6ImQ2OTBkMjc5LTMyY2YtNDFhMi04NGI5LTVjYWNmNWQxZTNkOSJ9); built from `dashboards/powerbi`)
 
 | | |
 |---|---|
