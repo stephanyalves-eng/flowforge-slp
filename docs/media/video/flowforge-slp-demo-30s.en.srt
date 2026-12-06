@@ -1,0 +1,23 @@
+1
+00:00:00,200 --> 00:00:04,300
+FlowForge SLP: a factory layout lab
+
+2
+00:00:04,700 --> 00:00:08,800
+10 departments, 47 flows, corridor-routed distances
+
+3
+00:00:09,200 --> 00:00:13,300
+SLP analysis: who should sit close together?
+
+4
+00:00:13,700 --> 00:00:17,800
+CRAFT + CP-SAT: planned handling cost -35%
+
+5
+00:00:18,200 --> 00:00:22,300
+30 replications with confidence intervals
+
+6
+00:00:22,700 --> 00:00:26,800
+Payback in about 2.3 years (fictitious prices)
