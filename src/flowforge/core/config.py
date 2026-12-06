@@ -224,10 +224,23 @@ def load_optimization_config(path: Path) -> OptimizationConfig:
 
 
 class SimulationConfig(FFModel):
-    """Parameters only; the simulation engine is not implemented in the Foundation phase."""
+    """Discrete-event simulation parameters. Values flagged 'placeholder' are NOT validated."""
 
     base_seed: int = Field(ge=0)
     replications: int = Field(ge=1)
-    warmup_h: NonNegFloat
-    horizon_h: PositiveFloat
+    warmup_h: NonNegFloat  # working hours discarded from the start (0: terminating simulation)
+    horizon_h: PositiveFloat  # working hours simulated (idle night hours are not modelled)
     common_random_numbers: bool = True
+    working_hours_per_day: PositiveFloat  # shifts_per_day * shift_hours; converts demand/day
+    process_time_cv: NonNegFloat  # placeholder: gamma coefficient of variation of process time
+    transporter_speed_m_s: PositiveFloat  # placeholder
+    load_unload_min: NonNegFloat  # placeholder: per move
+    empty_return_factor: (
+        NonNegFloat  # placeholder: empty-return time as a fraction of loaded travel
+    )
+    max_rework_attempts: int = Field(ge=0)  # cap on repeated processing per step
+    confidence_level: float = Field(gt=0.0, lt=1.0, default=0.95)
+
+
+def load_simulation_config(path: Path) -> SimulationConfig:
+    return SimulationConfig.model_validate(load_yaml(path))

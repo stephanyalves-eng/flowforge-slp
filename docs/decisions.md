@@ -27,3 +27,12 @@
 - **Routing.** Corridor-rectangle Manhattan with portal nodes; unreachable is `inf`, never 0.
 - **Exact verifier.** Exhaustive enumeration independently checks CP-SAT where feasible sets are small; CRAFT and CP-SAT share one `CostModel`.
 - **Honest labels.** CRAFT is `local_optimum_only`; CP-SAT is `proven_optimal_scaled_model` only when status is OPTIMAL.
+
+## Phase 4 decisions
+- **Layout reaches the simulation only through routed transport distance** (same `RoutingNetwork` as the optimizer), so layout effects are not contaminated by other assumptions.
+- **Working-hour time axis.** Nights are not simulated; `working_hours_per_day` converts demand/day into arrival rates.
+- **Terminating simulation, warm-up 0.** Warm-up is supported but not justified by data; the base calendar has no steady state.
+- **Random draws keyed by entity, not event order**, so common random numbers hold across layouts.
+- **Input data unchanged despite overload.** D05/D06 are overloaded at 16 h/day. I reported it and added a declared 3-shift sensitivity calendar instead of editing demand or capacities.
+- **Hard failures:** conservation and capacity checks raise errors rather than reporting results from an inconsistent run.
+- **`SimulationConfig` extended** (calendar, variability, transport parameters, confidence level); loaded by `load_simulation_config`.

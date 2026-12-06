@@ -1,6 +1,14 @@
-# Parameters for the FUTURE simulation engine (not implemented in the Foundation phase).
+# Discrete-event simulation parameters (Phase 4). Everything marked "placeholder" is an
+# unvalidated assumption on SYNTHETIC data, not a measurement.
 base_seed: 20261122
-replications: 30          # initial plan from the blueprint; to be adjusted by precision analysis
-warmup_h: 0.0             # to be justified from data when the engine exists
-horizon_h: 320.0          # 20 days x 2 shifts x 8 h
+replications: 30          # blueprint initial plan; check precision in the report
+warmup_h: 0.0             # terminating simulation from an empty plant; no steady state is claimed
+horizon_h: 320.0          # working hours: 20 days x 2 shifts x 8 h (nights are not simulated)
 common_random_numbers: true
+working_hours_per_day: 16.0   # 2 shifts x 8 h; converts demand/day into arrival rates
+process_time_cv: 0.2          # placeholder
+transporter_speed_m_s: 1.0    # placeholder
+load_unload_min: 1.0          # placeholder, per move
+empty_return_factor: 1.0      # placeholder
+max_rework_attempts: 3
+confidence_level: 0.95

@@ -3,9 +3,9 @@
 Industrial facility layout optimization using Systematic Layout Planning, mathematical
 optimization, and discrete-event simulation.
 
-**Status: Foundation + SLP engine + optimization (Phases 1-3).** Typed schemas, validation, a reproducible
+**Status: Foundation + SLP engine + optimization + simulation (Phases 1-4).** Typed schemas, validation, a reproducible
 synthetic dataset generator, the simplified SLP engine (From-To, REL, space feasibility,
-diagnostics), docs, and CI exist. Routed distances, a composite objective, CRAFT and CP-SAT scenarios (S0-S3) exist (`scripts/run_optimization.py`, see `docs/validation-report.md`). The simulation engine is **not implemented yet**. All data is **synthetic**; nothing here is a measurement of a real plant.
+diagnostics), docs, and CI exist. Routed distances, a composite objective, CRAFT and CP-SAT scenarios (S0-S3) exist (`scripts/run_optimization.py`, see `docs/validation-report.md`). A SimPy simulation of S0-S3 (replications, common random numbers, paired differences) exists (`scripts/run_simulation.py`, see `docs/simulation-report.md`). The Streamlit app and analytics layer are **not implemented yet**. All data is **synthetic**; nothing here is a measurement of a real plant.
 
 ## Quick start
 

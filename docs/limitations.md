@@ -27,3 +27,6 @@
 - Layouts are restricted to the predefined slots; continuous placement is not modelled.
 - S4 (demand sensitivity scenario) is not implemented.
 - Solver runtime is machine dependent; reported runtimes are observations, not guarantees.
+
+## Simulation (Phase 4)
+See `docs/simulation-model.md`. In short: process variability, transport speed, load/unload time, rework and failure distributions are unvalidated placeholders; the model has no warm-up justified by data, no transporter congestion, no buffer limits and no dispatching rules; the base calendar overloads D05 and D06 (offered load 1.28 and 1.11), so lead time, queue time and WIP in that calendar depend on the 320 h horizon. Confidence intervals come from 30 replications of a synthetic model and say nothing about a real plant.
