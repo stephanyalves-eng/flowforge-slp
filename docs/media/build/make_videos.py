@@ -59,7 +59,7 @@ LINKS = [("github.com/stephanyalves-eng/flowforge-slp", "#8FAF9E"),
          ("SYNTHETIC (fictitious) data", "#C27B3A")]
 
 def long_video():
-    bounds = [0, 13.6, 25.58, 33.5, 49.56, 62.92, 79.39]
+    bounds = [0, 11.68, 21.95, 28.8, 43.55, 55.49, 70.19]
     plan = [("Home", 0, 450), ("Plant_Overview", 150, 1100), ("SLP_Analysis", 100, 800),
             ("Layout_Optimizer", 150, 1500), ("Simulation_Lab", 100, 1500), ("Scenario_Comparison", 100, 1500)]
     parts = []
@@ -70,21 +70,23 @@ def long_video():
     run("-loop", 1, "-framerate", FPS, "-t", 3.0, "-i", BUILD / "end.png", "-vf", "format=yuv420p", "-r", FPS,
         "-c:v", "libx264", "-crf", "18", p); parts.append(p)
     raw = BUILD / "long_raw.mp4"; concat(parts, raw)
-    cues = [(0.0, 4.39, "FlowForge SLP is an open lab for factory layout planning."),
-            (5.18, 13.23, "It joins systematic layout planning, mathematical optimization\nand discrete event simulation, all running on synthetic data."),
-            (14.01, 20.28, "It starts with the plant: ten departments, forty-seven material flows,\nand a baseline layout."),
-            (21.04, 25.16, "Every distance is routed through the corridors,\nnot drawn as a straight line."),
-            (26.00, 33.14, "The SLP analysis turns those flows into a relationship chart,\nso you can see which departments should sit close together."),
-            (33.85, 37.05, "The layout optimizer then searches for better arrangements."),
-            (37.62, 43.74, "CRAFT finds a local improvement, and a CP-SAT model\nfinds the proven optimum for the stated model."),
-            (44.25, 49.19, "Moving just three departments cuts the planned\nhandling cost by thirty-five percent."),
-            (49.94, 56.05, "Then the simulation lab tests each layout with thirty\nindependent replications and confidence intervals."),
-            (56.67, 62.56, "Lead time stays the same, because queues dominate,\nbut transit time per batch drops measurably."),
-            (63.28, 68.06, "The scenario comparison puts cost, distance\nand payback side by side."),
-            (68.64, 73.72, "With fictitious prices, the selected layout\npays back in about two point three years."),
-            (74.35, 79.39, "FlowForge SLP is open source on GitHub. All data is synthetic.")]
+    cues = [
+        (0.0, 3.7, "FlowForge SLP is an open lab for factory layout planning."),
+        (4.19, 11.38, "It joins systematic layout planning, mathematical optimization\nand discrete event simulation, all running on synthetic data."),
+        (11.98, 17.35, "It starts with the plant: ten departments, forty-seven material flows,\nand a baseline layout."),
+        (17.87, 21.68, "Every distance is routed through the corridors,\nnot drawn as a straight line."),
+        (22.22, 28.54, "The SLP analysis turns those flows into a relationship chart,\nso you can see which departments should sit close together."),
+        (29.06, 32.15, "The layout optimizer then searches for better arrangements."),
+        (32.61, 38.23, "CRAFT finds a local improvement, and a CP-SAT model\nfinds the proven optimum for the stated model."),
+        (38.77, 43.21, "Moving just three departments cuts the planned\nhandling cost by thirty-five percent."),
+        (43.89, 49.4, "Then the simulation lab tests each layout with thirty\nindependent replications and confidence intervals."),
+        (49.88, 55.19, "Lead time stays the same, because queues dominate,\nbut transit time per batch drops measurably."),
+        (55.79, 59.88, "The scenario comparison puts cost, distance\nand payback side by side."),
+        (60.39, 64.97, "With fictitious prices, the selected layout\npays back in about two point three years."),
+        (65.62, 68.21, "FlowForge SLP is open source on GitHub."),
+        (68.69, 70.0, "All data is synthetic.")]
     srt = BUILD / "long.srt"; write_srt(srt, cues)
-    burn(raw, srt, AUDIO, OUT / "flowforge-slp-demo-long.mp4", 82.39)
+    burn(raw, srt, AUDIO, OUT / "flowforge-slp-demo-long.mp4", 73.19)
     shutil.copy(srt, OUT / "flowforge-slp-demo-long.en.srt")
 
 def short_video():

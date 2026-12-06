@@ -18,8 +18,7 @@ data/processed/*
 dashboards/powerbi/pbip/
 data/processed/app_runs/
 
-# Narrated demo (voice clone): kept local, not in the public repository
-docs/media/video/flowforge-slp-demo-long.mp4
+# Narration audio files (incl. the earlier voice-clone takes) stay local; the finished video is versioned
 docs/media/audio/
 
 # Study shown by the app (synthetic, 650 KB): versioned so the deployed app matches the release

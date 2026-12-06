@@ -1,61 +1,65 @@
 1
-00:00:00,000 --> 00:00:04,390
+00:00:00,000 --> 00:00:03,700
 FlowForge SLP is an open lab for factory layout planning.
 
 2
-00:00:05,180 --> 00:00:13,230
+00:00:04,190 --> 00:00:11,380
 It joins systematic layout planning, mathematical optimization
 and discrete event simulation, all running on synthetic data.
 
 3
-00:00:14,010 --> 00:00:20,280
+00:00:11,980 --> 00:00:17,350
 It starts with the plant: ten departments, forty-seven material flows,
 and a baseline layout.
 
 4
-00:00:21,040 --> 00:00:25,160
+00:00:17,870 --> 00:00:21,680
 Every distance is routed through the corridors,
 not drawn as a straight line.
 
 5
-00:00:26,000 --> 00:00:33,140
+00:00:22,220 --> 00:00:28,540
 The SLP analysis turns those flows into a relationship chart,
 so you can see which departments should sit close together.
 
 6
-00:00:33,850 --> 00:00:37,050
+00:00:29,060 --> 00:00:32,150
 The layout optimizer then searches for better arrangements.
 
 7
-00:00:37,620 --> 00:00:43,740
+00:00:32,610 --> 00:00:38,230
 CRAFT finds a local improvement, and a CP-SAT model
 finds the proven optimum for the stated model.
 
 8
-00:00:44,250 --> 00:00:49,190
+00:00:38,770 --> 00:00:43,210
 Moving just three departments cuts the planned
 handling cost by thirty-five percent.
 
 9
-00:00:49,940 --> 00:00:56,050
+00:00:43,890 --> 00:00:49,400
 Then the simulation lab tests each layout with thirty
 independent replications and confidence intervals.
 
 10
-00:00:56,670 --> 00:01:02,560
+00:00:49,880 --> 00:00:55,190
 Lead time stays the same, because queues dominate,
 but transit time per batch drops measurably.
 
 11
-00:01:03,280 --> 00:01:08,060
+00:00:55,790 --> 00:00:59,880
 The scenario comparison puts cost, distance
 and payback side by side.
 
 12
-00:01:08,640 --> 00:01:13,720
+00:01:00,390 --> 00:01:04,970
 With fictitious prices, the selected layout
 pays back in about two point three years.
 
 13
-00:01:14,350 --> 00:01:19,390
-FlowForge SLP is open source on GitHub. All data is synthetic.
+00:01:05,620 --> 00:01:08,210
+FlowForge SLP is open source on GitHub.
+
+14
+00:01:08,690 --> 00:01:10,000
+All data is synthetic.

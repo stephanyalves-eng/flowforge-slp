@@ -35,6 +35,7 @@ HERO = next(
     (p for p in (ROOT / "assets" / "brand").glob("home-hero.*") if p.suffix in {".jpg", ".png"}),
     None,
 )
+DEMO = ROOT / "docs" / "media" / "video" / "flowforge-slp-demo-long.mp4"
 
 
 def main() -> None:
@@ -57,6 +58,13 @@ def main() -> None:
         c[1].metric("Replications", m["simulation"]["replications"])
         c[2].metric("Selected S3", study.selected_scenario or "none")
         c[3].metric("Dataset", m["dataset_id"])
+    if DEMO.exists():
+        st.subheader("Watch the demo")
+        st.video(str(DEMO))
+        st.caption(
+            "Narrated walkthrough (1 min 13 s, English captions). Synthetic data; "
+            "the narration voice is an ElevenLabs stock voice."
+        )
     st.subheader("Navigate the solution")
     cols = st.columns(4)
     for i, (path, label, text) in enumerate(PAGES):
