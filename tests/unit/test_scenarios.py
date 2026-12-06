@@ -105,7 +105,12 @@ def test_input_dataset_not_modified(
 
 
 def test_config_has_no_modelling_weights(opt: OptimizationConfig) -> None:
-    assert set(opt.model_dump()) == {"random_seed", "solver_time_limit_s", "cost_scale"}
+    assert set(opt.model_dump()) == {
+        "random_seed",
+        "solver_time_limit_s",
+        "cost_scale",
+        "selected_relocation_budget",  # owner decision, not a model weight
+    }
 
 
 def test_run_optimization_script(tmp_path: Path) -> None:
@@ -122,3 +127,24 @@ def test_run_optimization_script(tmp_path: Path) -> None:
         assert (tmp_path / name).stat().st_size > 0
     text = (tmp_path / "report.md").read_text(encoding="utf-8")
     assert "fictitious" in text and "no weights" in text
+
+
+def test_selected_s3_is_the_largest_point_within_budget(sset: ScenarioSet) -> None:
+    assert sset.selected_s3(None) is None
+    ks = sorted(int(r.scenario_id.removeprefix("S3-K")) for r in sset.results[3:])
+    pick = sset.selected_s3(ks[-1] + 5)
+    assert pick is not None and pick.scenario_id == f"S3-K{ks[-1]}"
+    low = sset.selected_s3(ks[0])
+    assert low is not None and low.scenario_id == f"S3-K{ks[0]}"
+    assert sset.selected_s3(0) is None
+
+
+def test_committed_config_selects_k3() -> None:
+    from pathlib import Path
+
+    from flowforge.core.config import load_optimization_config
+
+    cfg = load_optimization_config(
+        Path(__file__).resolve().parents[2] / "configs" / "optimization.yaml"
+    )
+    assert cfg.selected_relocation_budget == 3

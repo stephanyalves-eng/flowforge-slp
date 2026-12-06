@@ -89,6 +89,18 @@ class ScenarioSet:
     def get(self, scenario_id: str) -> ScenarioResult:
         return next(r for r in self.results if r.scenario_id == scenario_id)
 
+    def selected_s3(self, budget: int | None) -> ScenarioResult | None:
+        """The frontier point chosen by the owner: the S3-K<k> with the largest k <= budget."""
+        if budget is None:
+            return None
+        ks = {
+            int(r.scenario_id.removeprefix("S3-K")): r
+            for r in self.results
+            if r.scenario_id.startswith("S3-K")
+        }
+        eligible = [k for k in ks if k <= budget]
+        return ks[max(eligible)] if eligible else None
+
     def dataset_with_layouts(self, ds: FlowForgeDataset) -> FlowForgeDataset:
         """Copy of ``ds`` holding the baseline plus one layout per scenario (no duplicates)."""
         existing = {a.layout_id for a in ds.layouts}

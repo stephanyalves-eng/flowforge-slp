@@ -16,7 +16,7 @@
 14. **Coverage** is measured on implemented code only; the 85% target applies to domain code once engines exist.
 
 ## Optimization (Phase 3)
-- The objective is the handling cost per day from the dataset. There is no price for relocating a department, so the global optimum moves 7 of 10 departments; the relocation/cost frontier (S3) shows cheaper-to-implement alternatives, but choosing among them needs a criterion the data does not give.
+- The objective is the handling cost per day from the dataset. There is no price for relocating a department, so the global optimum moves 7 of 10 departments; the relocation/cost frontier (S3) shows cheaper-to-implement alternatives, and the owner selected K3 (3 departments, 580 m2); that choice is a preference, not derived from the data.
 - REL ratings are qualitative in the data; they constrain only through the hard separations and are reported as a diagnostic. The numeric REL weights of `slp.yaml` are not used for any layout.
 - Routed distance is a corridor-rectangle Manhattan model, not a measured travel path; multi-corridor routes are an upper bound. No congestion, no aisle width effects.
 - CRAFT finds a local optimum of a swap/relocate neighbourhood only (566.76 vs the proven 368.09 per day on FF-SLP-002).

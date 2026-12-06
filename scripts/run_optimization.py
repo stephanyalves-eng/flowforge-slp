@@ -84,7 +84,12 @@ def _summary(sset: ScenarioSet) -> pd.DataFrame:
 
 
 def _report(
-    sset: ScenarioSet, summary: pd.DataFrame, rel: pd.DataFrame, dataset_id: str, seed: int
+    sset: ScenarioSet,
+    summary: pd.DataFrame,
+    rel: pd.DataFrame,
+    dataset_id: str,
+    seed: int,
+    selected: str | None = None,
 ) -> str:
     lines = [
         f"# Optimization report: {dataset_id}",
@@ -103,7 +108,8 @@ def _report(
     ]
     for row in summary.to_dict("records"):
         lines.append(
-            f"| {row['scenario_id']} | {row['method']} | {row['status']} | "
+            f"| {row['scenario_id']}{' (selected)' if row['scenario_id'] == selected else ''} "
+            f"| {row['method']} | {row['status']} | "
             f"{row['optimality_claim']} | {row['handling_cost_per_day']:,.2f} | "
             f"{row['relative_to_baseline']:.3f} | {row['relocated_departments']} | "
             f"{row['relocated_area_m2']:,.0f} | {row['relocated'] or '-'} | "
@@ -140,13 +146,16 @@ def main(argv: list[str] | None = None) -> int:
 
     plant = load_plant_config(args.plant_config)
     ds = generate_dataset(plant)
-    sset = run_scenarios(ds, load_optimization_config(args.opt_config), BASELINE_LAYOUT_ID)
+    opt = load_optimization_config(args.opt_config)
+    sset = run_scenarios(ds, opt, BASELINE_LAYOUT_ID)
     full = sset.dataset_with_layouts(ds)
     report = validate_all(full)
     for issue in report.errors:
         print(f"ERROR [{issue.code}] {issue.message}")
 
+    chosen = sset.selected_s3(opt.selected_relocation_budget)
     summary = _summary(sset)
+    summary["selected"] = summary["scenario_id"] == (chosen.scenario_id if chosen else None)
     rel = rel_distance_by_class(ds, sset)
     args.out.mkdir(parents=True, exist_ok=True)
     summary.to_csv(args.out / "scenarios.csv", index=False, lineterminator="\n")
@@ -158,7 +167,15 @@ def main(argv: list[str] | None = None) -> int:
         args.out / "experiments.json", orient="records", indent=2
     )
     (args.out / "report.md").write_text(
-        _report(sset, summary, rel, ds.provenance.dataset_id, plant.random_seed), encoding="utf-8"
+        _report(
+            sset,
+            summary,
+            rel,
+            ds.provenance.dataset_id,
+            plant.random_seed,
+            chosen.scenario_id if chosen else None,
+        ),
+        encoding="utf-8",
     )
     infeasible = [r.scenario_id for r in sset.results if not r.feasible]
     print(f"Wrote optimization outputs to {args.out}; infeasible scenarios: {infeasible or 'none'}")

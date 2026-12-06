@@ -18,7 +18,7 @@ safety limit) is kept and labelled as such.
 | Numeric REL weights (A = 16 ... X = -16) | `slp.yaml` | none (data has only the A/E/I/O/U/X letters) | **out of the objective**; REL reported as a qualitative diagnostic |
 | Relocation price per m2 | 150 | none | **removed**; disruption = number of departments and floor area moved |
 | Cost horizon | 240 days | none | **removed**; costs are per day |
-| Relocation budget of S3 | 2 | none | **removed**; the full cost/relocation frontier is reported |
+| Relocation budget of S3 | 2 | none | **removed**; the full frontier is reported. `selected_relocation_budget: 3` is the owner's decision (S3-K3), recorded as such, not a model parameter |
 | CRAFT iteration cap | 100 | none | **removed**; runs to the local optimum |
 | Process time variability (CV) | 0.2 | none (the data has point values) | **removed**; process times are deterministic. Optional what-if only (`SimOptions`) |
 | Transport speed, load/unload time | 1 m/s, 1 min (script constants) | **now in the dataset** (schema 1.1.0): transporter `speed_m_s` 1.5, `load_unload_min` 1.0 (fictitious values) | **moved into the data**; the simulation reads them from the transporter resource. `SimOptions` may override for what-if |

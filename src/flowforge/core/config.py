@@ -223,6 +223,9 @@ class OptimizationConfig(FFModel):
     random_seed: int = Field(ge=0)  # solver determinism
     solver_time_limit_s: PositiveFloat  # safety limit; status is reported when it binds
     cost_scale: int = Field(ge=1)  # CP-SAT integer scaling; rounding error bound is reported
+    # Decision of the project owner, not a model parameter: the S3 frontier point carried forward
+    # (at most this many relocated departments). None: no point selected.
+    selected_relocation_budget: int | None = Field(default=None, ge=1)
 
 
 def load_optimization_config(path: Path) -> OptimizationConfig:

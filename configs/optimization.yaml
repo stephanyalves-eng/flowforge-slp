@@ -3,4 +3,5 @@
 # hard separations).
 random_seed: 20261122
 solver_time_limit_s: 60.0
+selected_relocation_budget: 3   # owner decision: S3-K3 (3 departments, 580 m2) is the chosen S3
 cost_scale: 1000000       # CP-SAT integer scaling of objective coefficients (error bound reported)
