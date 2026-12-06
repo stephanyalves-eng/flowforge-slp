@@ -23,7 +23,7 @@ Quality gates: `uv run ruff check .`, `uv run ruff format --check .`, `uv run my
 
 All data is synthetic and fictitious.
 
-**Streamlit app**
+**Streamlit app** ([open the live app](https://flowforge-slp.streamlit.app/))
 
 | | |
 |---|---|
