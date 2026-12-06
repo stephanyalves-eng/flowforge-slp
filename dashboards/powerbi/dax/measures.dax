@@ -483,20 +483,20 @@ IF (
 // MEASURE | name: Is Relocated | folder: Layout | format: @
 Is Relocated =
 VAR __f = [Focus Scenario]
-VAR Current =
+VAR CurrentSlot =
     CALCULATE (
         MAX ( LayoutAssignment[Slot] ),
         REMOVEFILTERS ( LayoutAssignment[Slot] ),
         LayoutAssignment[Scenario Id] = __f
     )
-VAR Baseline =
+VAR BaselineSlot =
     CALCULATE (
         MAX ( LayoutAssignment[Slot] ),
         REMOVEFILTERS ( LayoutAssignment[Slot] ),
         LayoutAssignment[Scenario Id] = "S0"
     )
 RETURN
-    IF ( Current <> Baseline, "Moved", "Same position" )
+    IF ( CurrentSlot <> BaselineSlot, "Moved", "Same position" )
 
 // MEASURE | name: Focus Slot | folder: Layout | format: @
 Focus Slot =
