@@ -240,12 +240,13 @@ def home_page() -> dict:
                 paras=[[_t(" ", SANS, "10pt", IVORY)]],
             )
         )
+    v.append(_spec("h_stage_bg", "rect", [0, 400, 1280, 28], fill=FOREST))
     for i, (label, x, w) in enumerate(STAGES):
         v.append(
             _spec(
                 f"h_stage_{i}",
                 "rich",
-                [x, 366, w, 34],
+                [x, 400, w, 28],
                 paras=[[_t(label, SANS, "10pt", IVORY, "bold")]],
             )
         )
@@ -253,7 +254,7 @@ def home_page() -> dict:
         _spec(
             "h_hero_title",
             "rich",
-            [20, 404, 660, 40],
+            [20, 432, 660, 36],
             paras=[
                 [_t("Which layout should we build, and does it pay back?", SERIF, "20pt", FOREST)]
             ],
@@ -263,7 +264,7 @@ def home_page() -> dict:
         _spec(
             "h_hero_text",
             "rich",
-            [690, 404, 570, 40],
+            [690, 432, 570, 36],
             paras=[
                 [
                     _t(
@@ -282,13 +283,13 @@ def home_page() -> dict:
             _spec(
                 f"h_kpi_{i}",
                 "card",
-                [20 + i * 250, 448, 238, 70],
+                [20 + i * 250, 472, 238, 62],
                 title=title,
                 measures=[measure],
                 alt=alt,
             )
         )
-    top = 528
+    top = 542
     cw = (1240 - 12 * (len(CARDS) - 1)) // len(CARDS)  # six cards across the 1240 px content width
     for i, (target, ic, title, desc) in enumerate(CARDS):
         x = 20 + i * (cw + 12)
@@ -300,7 +301,7 @@ def home_page() -> dict:
             _spec(
                 f"h_card_{i}",
                 "rich",
-                [x, top, cw, 100],
+                [x, top, cw, 96],
                 fill=FOREST,
                 radius=6,
                 paras=[[_t(" ", SANS, "12pt", IVORY)]]

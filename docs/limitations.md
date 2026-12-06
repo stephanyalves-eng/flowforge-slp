@@ -36,3 +36,12 @@ See `docs/simulation-model.md` and `docs/parameter-audit.md`.
 - Investment and relocation prices are fictitious dataset values (area x rate); payback is simple and undiscounted. All values are synthetic.
 - The Power BI project under `dashboards/powerbi` is generated from specifications and statically checked; its DAX was not executed in Power BI Desktop in this repository (expected values: `dashboards/powerbi/VALIDATION.md`).
 - Visual checks were done in a desktop viewport; screen-reader behaviour of Plotly is limited to the text alternative and data tables provided.
+
+## Lead time versus transit time (finding F7)
+- Simulated lead time is about 27.1 h for every layout and the paired intervals include 0: the plant
+  is overloaded at assembly and surface treatment, so queueing dominates.
+- The part of lead time that a layout controls is the transit time of a batch (vehicle wait plus
+  travel), metric `transit_time_h_mean`. It is 0.7 to 0.8% of lead time, and it does differ: the
+  global optimum (S2) cuts it by about 1.0 minute per batch (8%) and S3-K3 by about 0.8 minute
+  (6.5%), with paired intervals that exclude 0. Transit time is a minor result; handling cost and
+  vehicle distance remain the main reasons to relocate.

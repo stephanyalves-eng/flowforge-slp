@@ -2,9 +2,10 @@ kpi_id,name,unit,definition,source,higher_is_better
 handling_cost_planned,Planned handling cost,currency/day,Sum over flows of units/day x cost per unit-metre x routed distance of the layout (objective of the optimization).,optimization,False
 relative_to_baseline,Cost relative to baseline,ratio,Planned handling cost of the scenario divided by that of the baseline layout S0.,optimization,False
 relocated_departments,Relocated departments,count,Departments whose slot differs from the baseline layout.,optimization,False
-relocated_area_m2,Relocated area,m2,Sum of the nominal area of the relocated departments (disruption proxy; the data has no relocation price).,optimization,False
+relocated_area_m2,Relocated area,m2,Sum of the nominal area of the relocated departments (disruption proxy; prices are in the financial KPIs).,optimization,False
 throughput_units_per_day,Throughput,units/day,Completed units per working day inside the observation window.,simulation,True
 lead_time_h_mean,Mean lead time,h,Mean time from batch arrival to completion (completed batches only).,simulation,False
+transit_time_h_mean,Mean transit time per batch,h,Mean time a batch spends moving between departments (vehicle wait plus travel); the part of lead time that the layout controls.,simulation,False
 queue_time_h_mean,Mean queue time,h,Mean time a batch waits for machines and operators over its whole routing.,simulation,False
 wip_units_mean,Mean work in process,units,Time-average number of units in the plant.,simulation,False
 batches_in_system_end,Backlog at horizon,batches,Batches still in the system when the simulation ends.,simulation,False

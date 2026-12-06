@@ -58,6 +58,7 @@ Defined in `src/flowforge/analytics/kpis.py` and exported as `dim_kpi`.
 | throughput_units_per_day | units/day | simulation | finished units per working day |
 | lead_time_h_mean | h | simulation | mean time in system of finished batches |
 | queue_time_h_mean | h | simulation | mean wait at machines |
+| transit_time_h_mean | h | simulation | mean time per batch spent moving between departments (vehicle wait plus travel); the layout-dependent part of lead time |
 | wip_units_mean / batches_in_system_end | units / batches | simulation | work in process, backlog at the horizon |
 | transporter_utilization | fraction | simulation | busy share of vehicle time |
 | loaded_distance_m_per_day / empty_distance_m_per_day | m/day | simulation | vehicle metres loaded and empty |

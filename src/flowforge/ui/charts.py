@@ -37,7 +37,7 @@ def style_figure(fig: go.Figure, th: Theme, height: int | None = None) -> go.Fig
             "x": 0,
             "xref": "paper",
             "xanchor": "left",
-            "font": {"family": th.font_serif, "size": 19, "color": th.primary},
+            "font": {"family": th.font_serif, "size": 16, "color": th.primary},
         },
         legend={
             "orientation": "h",
@@ -54,9 +54,22 @@ def style_figure(fig: go.Figure, th: Theme, height: int | None = None) -> go.Fig
     fig.update_yaxes(
         showgrid=True, gridcolor=th.grid, zeroline=True, zerolinecolor=th.context, **axis
     )
+    _wrap_title(fig)
     if height:
         fig.update_layout(height=height)
     return fig
+
+
+def _wrap_title(fig: go.Figure, limit: int = 46) -> None:
+    """Break a long title in two lines at the space nearest its middle (plotly does not wrap)."""
+    text = fig.layout.title.text
+    if not text or "<br>" in text or len(text) <= limit:
+        return
+    spaces = [i for i, ch in enumerate(text) if ch == " "]
+    if not spaces:
+        return
+    cut = min(spaces, key=lambda i: abs(i - len(text) / 2))
+    fig.update_layout(title_text=text[:cut] + "<br>" + text[cut + 1 :])
 
 
 def departments_in_messages(messages: Iterable[str]) -> set[str]:

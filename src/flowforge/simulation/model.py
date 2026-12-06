@@ -396,6 +396,7 @@ def simulate_replication(
     queue_wait: list[float] = []
     dept_wait: dict[str, list[float]] = {d: [] for d in machines}
     transport_wait: list[float] = []
+    transit: list[float] = []
     completed_units = {"units": 0.0}
     moved = {"m": 0.0, "cost": 0.0, "empty": 0.0}
     traces: list[BatchTrace] = []
@@ -519,9 +520,12 @@ def simulate_replication(
         cv = opts.process_time_cv
         first_start: float | None = None
         waited = 0.0
+        in_transit = 0.0
         for idx, step in enumerate(product.steps):
             if idx > 0:
+                moved_at = env.now
                 yield from move(product, product.steps[idx - 1].department_id, step.department_id)
+                in_transit += env.now - moved_at
             d = step.department_id
             asked = env.now
             mreq = machines[d].request(priority=0)
@@ -562,6 +566,7 @@ def simulate_replication(
             lead.append(env.now - arrival)
             cycle.append(env.now - (first_start if first_start is not None else arrival))
             queue_wait.append(waited)
+            transit.append(in_transit)
             completed_units["units"] += product.batch_size
 
     def arrivals(product: ProductSpec) -> Generator[simpy.Event, None, None]:
@@ -608,6 +613,7 @@ def simulate_replication(
         metrics["transporter_downtime_share"] = transport_down.total / fleet_h
         metrics["empty_distance_m_per_day"] = moved["empty"] / days
         metrics["transport_wait_h_mean"] = float(np.mean(transport_wait)) if transport_wait else nan
+        metrics["transit_time_h_mean"] = float(np.mean(transit)) if transit else nan
         metrics["transport_wait_share"] = (
             float(np.mean([w > 1e-9 for w in transport_wait])) if transport_wait else nan
         )

@@ -48,6 +48,7 @@ queue_wait_h_mean_D08,h,D08,queue_wait_h_mean
 queue_wait_h_mean_D09,h,D09,queue_wait_h_mean
 queue_wait_h_mean_D10,h,D10,queue_wait_h_mean
 throughput_units_per_day,units/day,,throughput_units_per_day
+transit_time_h_mean,h,,transit_time_h_mean
 transport_wait_h_mean,h,,transport_wait_h_mean
 transport_wait_share,fraction,,transport_wait_share
 transporter_downtime_share,fraction,,transporter_downtime_share

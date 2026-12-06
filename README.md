@@ -19,6 +19,30 @@ uv run python scripts/run_slp.py
 
 Quality gates: `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy`, `uv run pytest`.
 
+## Screenshots
+
+All data is synthetic and fictitious.
+
+**Streamlit app**
+
+| | |
+|---|---|
+| ![Home](docs/images/app-home.png) | ![Layout Optimizer](docs/images/app-layout-optimizer.png) |
+| Home | Layout Optimizer |
+| ![Scenario Comparison](docs/images/app-scenario-comparison.png) | ![Simulation Lab](docs/images/app-simulation-lab.png) |
+| Scenario Comparison | Simulation Lab |
+
+**Power BI report** (built from `dashboards/powerbi`)
+
+| | |
+|---|---|
+| ![Home](docs/images/powerbi-home.jpg) | ![Executive summary](docs/images/powerbi-executive.jpg) |
+| Home | Executive summary |
+| ![Flow](docs/images/powerbi-flow.jpg) | ![Layout](docs/images/powerbi-layout.jpg) |
+| Flow | Layout |
+| ![Simulation](docs/images/powerbi-simulation.jpg) | ![Financial](docs/images/powerbi-financial.jpg) |
+| Simulation | Financial |
+
 ## Documentation
 
 - [Architecture](docs/architecture.md)

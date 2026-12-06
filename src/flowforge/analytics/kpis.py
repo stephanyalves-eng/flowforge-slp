@@ -53,8 +53,8 @@ KPI_DEFINITIONS: tuple[KpiDefinition, ...] = (
         "relocated_area_m2",
         "Relocated area",
         "m2",
-        "Sum of the nominal area of the relocated departments (disruption proxy; the data has no "
-        "relocation price).",
+        "Sum of the nominal area of the relocated departments (disruption proxy; prices are in the "
+        "financial KPIs).",
         "optimization",
         False,
     ),
@@ -71,6 +71,15 @@ KPI_DEFINITIONS: tuple[KpiDefinition, ...] = (
         "Mean lead time",
         "h",
         "Mean time from batch arrival to completion (completed batches only).",
+        "simulation",
+        False,
+    ),
+    KpiDefinition(
+        "transit_time_h_mean",
+        "Mean transit time per batch",
+        "h",
+        "Mean time a batch spends moving between departments (vehicle wait plus travel); the part "
+        "of lead time that the layout controls.",
         "simulation",
         False,
     ),

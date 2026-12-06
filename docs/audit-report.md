@@ -38,7 +38,7 @@ Severity follows the blueprint scale. All findings below were corrected unless m
 | F4 | Medium | The report generator left visuals of earlier builds on disk, hidden behind new ones; titles with a comma were cut by the YAML parser | stale `tableEx` visuals found in Desktop | Corrected: generator prunes stale files, `check_report.py` rejects stray keys |
 | F5 | Medium | The study bundle depended on the dataset path; a study could be read against another dataset | `load_study` resolved `data/synthetic/<id>` | Corrected: the bundle carries `dataset/`, hash checked on load |
 | F6 | Low | Docs said the dataset had no investment data and that uploaded datasets were not simulated | `docs/limitations.md`, `decisions.md` | Corrected |
-| F7 | Low | Simulated lead time is the same (27.10 h) for every layout; intervals overlap | `fact_simulation_summary` | Open, documented as a result, not a defect (see limitations) |
+| F7 | Low | Simulated lead time is the same (27.10 h) for every layout; intervals overlap | `fact_simulation_summary` | Explained and measured: new metric `transit_time_h_mean` separates the layouts (S2 -1.0 min, S3-K3 -0.8 min per batch, intervals exclude 0) while transit is under 1% of lead time; lead time itself cannot differ because queueing at the overloaded departments dominates |
 
 ## Reproduction
 
@@ -61,8 +61,9 @@ See `docs/limitations.md`. The main ones for a reader of the results:
 - All inputs are synthetic; prices, speeds, failures and demand are assumptions.
 - The plant is overloaded at assembly and surface treatment, so lead time, queue and WIP depend on
   the 320 h horizon and are not steady-state values.
-- Layouts change handling cost and vehicle distance, but not simulated lead time. The case for
-  relocation rests on cost and distance, with payback from fictitious prices.
+- Layouts change handling cost, vehicle distance and batch transit time, but not simulated lead time
+  (transit is under 1% of it). The case for relocation rests on cost and distance, with payback from
+  fictitious prices.
 - Payback is simple and undiscounted and ignores downtime during the move.
 - CP-SAT optimality holds for the stated integer-scaled model only; CRAFT is a local optimum.
 - The report was opened and reviewed in Power BI Desktop; it is not published to the

@@ -99,3 +99,15 @@ def test_committed_export_reconciles_with_its_own_tables() -> None:
     by_scenario = flows.groupby("scenario_id")["handling_cost_per_day"].sum()
     for scenario, total in by_scenario.items():
         assert total == pytest.approx(res.loc[scenario, "handling_cost_per_day"], rel=1e-6)
+
+
+def test_transit_time_separates_layouts_that_lead_time_does_not(study: Study) -> None:
+    """F7: transit time follows routed distance, lead time is dominated by queueing."""
+    summary = study.tables["simulation_summary"]
+    transit = summary[summary["metric"] == "transit_time_h_mean"].set_index("scenario_id")["mean"]
+    lead = summary[summary["metric"] == "lead_time_h_mean"].set_index("scenario_id")["mean"]
+    assert (transit > 0).all()
+    assert (transit < lead).all()
+    assert transit["S2"] < transit["S0"]
+    assert transit["S3-K3"] < transit["S0"]
+    assert (transit / lead).max() < 0.02  # transit is a small share of the lead time

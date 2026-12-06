@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 (prepared, not tagged)
+## 1.0.0
 
 - Schema 1.3.0: fictitious relocation prices (`Department.relocation_cost`,
   `PlantSpec.relocation_project_cost`); investment, saving per year and simple payback in analytics,
@@ -11,6 +11,7 @@
 - App restyled to SA Design System 2.0 (tokens, header, charts, Home cover).
 - Power BI report generated from specifications under `dashboards/powerbi`; audit fixes to the DAX
   measures and the report generator.
+- Simulation metric `transit_time_h_mean` (time a batch spends moving between departments); it separates the layouts where lead time cannot (audit finding F7).
 - Phase 6: release audit (`docs/audit-report.md`), regression tests for reconciliation and
   independent financial recomputation, case study (`docs/case-study.md`).
 

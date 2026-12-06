@@ -43,3 +43,6 @@ separate from the optimization code: it reads only the dataset and a layout id.
 - Machine pools are shared per department, not individual machines; failures take capacity out of the pool.
 - Transporters are not modelled in the default model; no buffer limits (no blocking or starvation), FIFO queues, no dispatching rules.
 - Calendar compression: nights are not simulated, so failures do not progress overnight.
+
+## Transit time per batch
+`transit_time_h_mean` is the mean, over completed batches, of the time spent in the moves between departments (waiting for a vehicle plus travel and load/unload). It is the part of lead time that depends on the layout. It is only defined when transport is timed.

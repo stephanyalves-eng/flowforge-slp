@@ -37,6 +37,7 @@ KEY_METRICS = (
     "lead_time_h_mean",
     "cycle_time_h_mean",
     "queue_time_h_mean",
+    "transit_time_h_mean",
     "transport_wait_h_mean",
     "transport_wait_share",
     "wip_units_mean",

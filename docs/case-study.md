@@ -41,9 +41,11 @@ handling cost, and is the investment worth it?
 - Three moves (D05, D08, D09) already cut 35% for 580 m2 of floor area, and give the shortest
   payback (2.3 years). This is the selected point (S3-K3, an owner decision).
 - CRAFT stops at a local optimum 198.7 per day above the proven optimum.
-- Simulation confirms the ranking of handling cost and vehicle distance. **It does not show a lead
-  time gain:** mean lead time is 27.10 h for every layout and the intervals overlap, because the
-  plant is overloaded at assembly and surface treatment and transport is a small part of the time.
+- Simulation confirms the ranking of handling cost and vehicle distance. **Lead time does not
+  separate the layouts:** it is 27.10 h for all of them with overlapping intervals, because the plant
+  is overloaded at assembly and surface treatment. The part a layout controls, the transit time of a
+  batch, does fall: about 1.0 minute (8%) with the global optimum and 0.8 minute (6.5%) with S3-K3,
+  with paired intervals that exclude 0. It is under 1% of lead time, so it is a minor result.
 - Dispatch beyond the nearest vehicle (a nearest-pickup queue rule) cuts empty distance by 0.3 to
   0.5% and changes nothing else, so the simple rule stays as the default.
 

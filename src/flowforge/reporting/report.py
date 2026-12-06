@@ -120,7 +120,7 @@ def build_report(study: Study) -> str:
         "## Limitations",
         "",
         "See `docs/limitations.md`: synthetic data; transporter speed, load/unload and failure "
-        "values are fictitious dataset inputs; the data has no relocation price, so the S3 choice "
-        "is a stated preference; the plant is overloaded at the departments listed above.",
+        "values and relocation prices are fictitious dataset inputs; the S3 choice is an owner "
+        "decision; the plant is overloaded at the departments listed above.",
     ]
     return "\n".join(lines) + "\n"

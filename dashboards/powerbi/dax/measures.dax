@@ -225,6 +225,57 @@ IF (
     )
 )
 
+// Time a batch spends moving between departments (vehicle wait plus travel), in minutes.
+// MEASURE | name: Transit Time min Mean | folder: Simulation | format: 0.00
+Transit Time min Mean =
+CALCULATE (
+    SUM ( SimSummary[Mean] ),
+    SimMetric[Metric Id] = "transit_time_h_mean"
+) * 60
+
+// MEASURE | name: Transit Time Diff vs S0 min | folder: Simulation | format: 0.00
+Transit Time Diff vs S0 min =
+CALCULATE (
+    SUM ( SimPaired[Mean Difference] ),
+    SimMetric[Metric Id] = "transit_time_h_mean",
+    SimPaired[Reference] = "S0"
+) * 60
+
+// MEASURE | name: Transit Time Diff CI Low min | folder: Simulation | format: 0.00
+Transit Time Diff CI Low min =
+CALCULATE ( SUM ( SimPaired[Diff CI Low] ), SimMetric[Metric Id] = "transit_time_h_mean", SimPaired[Reference] = "S0" ) * 60
+
+// MEASURE | name: Transit Time Diff CI High min | folder: Simulation | format: 0.00
+Transit Time Diff CI High min =
+CALCULATE ( SUM ( SimPaired[Diff CI High] ), SimMetric[Metric Id] = "transit_time_h_mean", SimPaired[Reference] = "S0" ) * 60
+
+// MEASURE | name: Transit Time Diff Significant | folder: Simulation | format: @
+Transit Time Diff Significant =
+IF (
+    ISBLANK ( [Transit Time Diff vs S0 min] ),
+    BLANK (),
+    IF (
+        CALCULATE (
+            COUNTROWS ( SimPaired ),
+            SimPaired[CI Excludes Zero] = TRUE (),
+            SimMetric[Metric Id] = "transit_time_h_mean",
+            SimPaired[Reference] = "S0"
+        ) > 0,
+        "Interval excludes 0",
+        "Interval includes 0"
+    )
+)
+
+// MEASURE | name: Focus Transit Time min | folder: Focus | format: 0.00
+Focus Transit Time min =
+VAR __f = [Focus Scenario]
+RETURN
+CALCULATE (
+    [Transit Time min Mean],
+    REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = __f
+)
+
 // MEASURE | name: Focus Cost per Day | folder: Focus | format: $ #,0.0
 Focus Cost per Day =
 VAR __f = [Focus Scenario]

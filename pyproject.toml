@@ -1,6 +1,6 @@
 [project]
 name = "flowforge-slp"
-version = "0.1.0"
+version = "1.0.0"
 description = "Industrial facility layout optimization using Systematic Layout Planning, mathematical optimization, and discrete-event simulation."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
