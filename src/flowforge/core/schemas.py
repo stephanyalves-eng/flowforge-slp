@@ -26,7 +26,7 @@ from pydantic import (
 
 from flowforge.core.units import FOOTPRINT_AREA_TOLERANCE, GEOM_EPS_M
 
-SCHEMA_VERSION = "1.1.0"
+SCHEMA_VERSION = "1.2.0"
 
 Identifier = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")]
 Sha256Hex = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
@@ -259,8 +259,14 @@ class Resource(FFModel):
             raise ValueError("speed_m_s and load_unload_min are only supported for transporters")
         if (self.mtbf_h is None) != (self.mttr_h is None):
             raise ValueError("mtbf_h and mttr_h must be provided together")
-        if self.resource_type is not ResourceType.MACHINE and self.mtbf_h is not None:
-            raise ValueError("failure parameters are only supported for machines")
+        if self.resource_type is ResourceType.OPERATOR and self.mtbf_h is not None:
+            raise ValueError("failure parameters are not supported for operators")
+        if (
+            self.resource_type is ResourceType.TRANSPORTER
+            and self.mtbf_h is not None
+            and self.capacity != 1
+        ):
+            raise ValueError("a transporter with failure parameters is a single vehicle")
         if self.resource_type is not ResourceType.TRANSPORTER and self.department_id is None:
             raise ValueError("machines and operators must belong to a department")
         return self

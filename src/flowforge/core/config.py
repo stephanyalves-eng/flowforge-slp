@@ -88,10 +88,21 @@ class ResourceSpec(FFModel):
     transporters: int = Field(ge=0)
     transporter_speed_m_s: PositiveFloat | None = None  # dataset value (fictitious), schema 1.1.0
     transporter_load_unload_min: NonNegFloat | None = None
+    transporter_mtbf_h_range: Range | None = None  # per vehicle (schema 1.2.0)
+    transporter_mttr_h_range: Range | None = None
     mtbf_h_range: Range
     mttr_h_range: Range
 
     _ranges = field_validator("mtbf_h_range", "mttr_h_range")(_check_range)
+
+    @model_validator(mode="after")
+    def _vehicle_failures(self) -> ResourceSpec:
+        if (self.transporter_mtbf_h_range is None) != (self.transporter_mttr_h_range is None):
+            raise ValueError("transporter MTBF and MTTR ranges must be given together")
+        for rng in (self.transporter_mtbf_h_range, self.transporter_mttr_h_range):
+            if rng is not None:
+                _check_range(rng)
+        return self
 
 
 class RelationshipSpec(FFModel):

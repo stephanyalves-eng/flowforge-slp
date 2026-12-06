@@ -27,4 +27,6 @@ RES-025,machine,D09,1,114.7,0.61,,
 RES-026,operator,D09,2,,,,
 RES-027,machine,D10,1,180.9,1.24,,
 RES-028,operator,D10,2,,,,
-RES-029,transporter,,3,,,1.5,1.0
+RES-029,transporter,,1,280.3,1.06,1.5,1.0
+RES-030,transporter,,1,207.8,0.57,1.5,1.0
+RES-031,transporter,,1,365.6,0.99,1.5,1.0

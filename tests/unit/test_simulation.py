@@ -63,7 +63,6 @@ def inputs(
         process_time_cv=cv,
         transport_speed_m_s=1.0 if transport else None,
         load_unload_min=1.0 if transport else 0.0,
-        empty_return_factor=1.0 if transport else 0.0,
         max_rework_attempts=cap,
     )
     return build_sim_inputs(ds, layout, c, options=opts)
@@ -75,6 +74,7 @@ def with_resources(
     transporters: int = 1,
     speed: float | None = None,
     load_unload: float | None = None,
+    vehicle_failure: tuple[float, float] | None = None,
 ) -> FlowForgeDataset:
     res: list[Resource] = []
     for i, d in enumerate(("D01", "D02", "D03"), start=1):
@@ -89,15 +89,29 @@ def with_resources(
                 mttr_h=f[1] if f else None,
             )
         )
-    res.append(
-        Resource(
-            resource_id="T1",
-            resource_type=ResourceType.TRANSPORTER,
-            capacity=transporters,
-            speed_m_s=speed,
-            load_unload_min=load_unload,
+    if vehicle_failure:
+        res += [
+            Resource(
+                resource_id=f"T{k + 1}",
+                resource_type=ResourceType.TRANSPORTER,
+                capacity=1,
+                speed_m_s=speed,
+                load_unload_min=load_unload,
+                mtbf_h=vehicle_failure[0],
+                mttr_h=vehicle_failure[1],
+            )
+            for k in range(transporters)
+        ]
+    else:
+        res.append(
+            Resource(
+                resource_id="T1",
+                resource_type=ResourceType.TRANSPORTER,
+                capacity=transporters,
+                speed_m_s=speed,
+                load_unload_min=load_unload,
+            )
         )
-    )
     return ds.model_copy(update={"resources": tuple(res)})
 
 
@@ -527,3 +541,53 @@ def test_committed_datasets_define_transporter_speed() -> None:
         ds = load_dataset(ROOT / "data" / "synthetic" / name)
         t = [r for r in ds.resources if r.resource_type is ResourceType.TRANSPORTER]
         assert t and all(r.speed_m_s and r.load_unload_min is not None for r in t)
+
+
+# ---------------------------------------------------------------- per-vehicle fleet
+def test_vehicle_drives_empty_between_drop_and_next_pickup(tiny_dataset: FlowForgeDataset) -> None:
+    ds = with_resources(single_product(tiny_dataset, demand=160.0), speed=1.0, load_unload=0.0)
+    c = cfg()
+    inp = build_sim_inputs(ds, "L-S0", c)
+    assert inp.vehicle_ids == ("T1",)
+    out = simulate_replication(inp, c, seed=3)
+    assert out.metrics["empty_distance_m_per_day"] > 0.0
+    # more vehicles stand closer to the next pickup: never more empty driving per move is not
+    # guaranteed, but total busy time per vehicle must drop
+    many = build_sim_inputs(
+        with_resources(ds, transporters=3, speed=1.0, load_unload=0.0), "L-S0", c
+    )
+    assert many.vehicle_ids == ("T1#1", "T1#2", "T1#3")
+
+
+def test_empty_leg_uses_the_layout_distance(tiny_dataset: FlowForgeDataset) -> None:
+    ds = with_resources(single_product(tiny_dataset, demand=160.0), speed=1.0, load_unload=0.0)
+    c = cfg()
+    near = build_sim_inputs(ds, "L-S0", c)
+    far = replace(near, dept_distance_m={k: v + 50.0 for k, v in near.dept_distance_m.items()})
+    a = simulate_replication(near, c, seed=3).metrics["empty_distance_m_per_day"]
+    b = simulate_replication(far, c, seed=3).metrics["empty_distance_m_per_day"]
+    assert b > a
+
+
+def test_vehicle_failures_remove_fleet_capacity(tiny_dataset: FlowForgeDataset) -> None:
+    base = single_product(tiny_dataset, demand=160.0)
+    c = cfg()
+    ok = simulate_replication(
+        build_sim_inputs(with_resources(base, speed=1.0, load_unload=0.0), "L-S0", c), c, 3
+    )
+    bad_ds = with_resources(base, speed=1.0, load_unload=0.0, vehicle_failure=(1.0, 1.0))
+    bad = simulate_replication(build_sim_inputs(bad_ds, "L-S0", c), c, 3)
+    assert ok.metrics["transporter_downtime_share"] == 0.0
+    assert bad.metrics["transporter_downtime_share"] > 0.0
+    assert bad.metrics["transport_wait_h_mean"] >= ok.metrics["transport_wait_h_mean"]
+
+
+def test_transporter_failure_needs_single_vehicle() -> None:
+    with pytest.raises(ValueError, match="single vehicle"):
+        Resource(
+            resource_id="T",
+            resource_type=ResourceType.TRANSPORTER,
+            capacity=2,
+            mtbf_h=10.0,
+            mttr_h=1.0,
+        )

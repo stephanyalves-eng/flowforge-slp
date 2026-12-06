@@ -25,7 +25,7 @@
 
 ## Simulation (Phase 4)
 See `docs/simulation-model.md` and `docs/parameter-audit.md`.
-- **Small, assumption-driven time effect of layout.** Speed (1.5 m/s) and load/unload (1 min) are fictitious dataset values (schema 1.1.0); the vehicle fleet is one pool, returns empty over the same distance, and has no breakdowns or per-vehicle routing. Layout effects on time are therefore only as credible as those values.
+- **Small, assumption-driven time effect of layout.** Speed (1.5 m/s) and load/unload (1 min) are fictitious dataset values (schema 1.1.0); vehicles are individual (own position and failures) and dispatched first-idle-first, with no parking points or smarter dispatch; the optimization ignores empty legs. Layout effects on time are therefore only as credible as those values.
 - Process times are deterministic (the data has point values); randomness comes from Poisson demand, exponential failures and geometric rework, whose families are conventions for a given mean.
 - The plant is overloaded at D05 (1.28) and D06 (1.11), so lead time, queue time and WIP depend on the 320 h horizon; there is no steady state. No warm-up is used.
 - Machine pools are shared per department; no buffer limits, dispatching rules or transporter congestion; time counts working hours only.

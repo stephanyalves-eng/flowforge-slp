@@ -41,6 +41,8 @@ KEY_METRICS = (
     "wip_units_mean",
     "batches_in_system_end",
     "transporter_utilization",
+    "transporter_downtime_share",
+    "empty_distance_m_per_day",
     "loaded_distance_m_per_day",
     "handling_cost_per_day",
 )

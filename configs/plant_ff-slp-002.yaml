@@ -89,6 +89,8 @@ resources:
   transporters: 3                 # forklifts / carts shared by the whole plant
   transporter_speed_m_s: 1.5      # fictitious dataset value (loaded travel speed)
   transporter_load_unload_min: 1.0  # fictitious dataset value (per move)
+  transporter_mtbf_h_range: [200, 400]   # fictitious, per vehicle
+  transporter_mttr_h_range: [0.5, 2.0]
   mtbf_h_range: [80, 200]
   mttr_h_range: [0.5, 3.0]
 

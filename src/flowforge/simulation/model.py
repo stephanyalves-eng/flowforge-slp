@@ -14,10 +14,12 @@ Model (assumptions and limits are listed in docs/simulation-model.md):
   gives only the means). A repair waits for the running batch and removes ``capacity`` units.
 * Working calendar and horizon come from the plant data (shifts, shift hours, working days).
   Simulated time counts working hours only.
-* Transport: every move between departments seizes one transporter (pool capacity from the
-  data), takes ``load_unload + routed distance / speed`` and the vehicle then returns empty over
-  the same distance (structural round trip). Speed and load/unload come from the transporter
-  resource of the dataset (schema 1.1.0); a dataset without them gives zero-time moves. Each move
+* Transport: each vehicle is a separate resource of the data with its own position and its own
+  failures (MTBF/MTTR, non-preemptive repair). A move takes the first idle vehicle, which first
+  drives empty from its last drop-off department to the pickup department (routed distance of
+  the layout; no empty leg for a vehicle that has not moved yet), then ``load_unload + loaded
+  routed distance / speed``. Speed and load/unload come from the transporter resources of the
+  dataset (schema 1.1.0+); a dataset without speed gives zero-time moves. Each move
   also records the routed distance and the handling cost (``batch size x distance x cost per
   unit-metre`` from the flows). ``SimOptions`` can override the dataset values for what-if work.
 
@@ -51,7 +53,6 @@ class SimOptions:
     process_time_cv: float = 0.0  # gamma CV of process time; 0 = deterministic (data)
     transport_speed_m_s: float | None = None  # None: use the dataset's transporter speed
     load_unload_min: float | None = None  # None: use the dataset's value
-    empty_return_factor: float | None = None  # None: 1.0 (empty return over the same distance)
     max_rework_attempts: int | None = None  # None: unbounded geometric (needs rate < 1)
 
 
@@ -87,7 +88,10 @@ class SimInputs:
     machine_capacity: dict[str, int]
     operator_capacity: dict[str, int]
     failures: tuple[FailureSpec, ...]
-    transporters: int
+    transporters: int  # number of vehicles
+    vehicle_ids: tuple[str, ...]
+    vehicle_failures: tuple[FailureSpec, ...]  # department_id is "" for vehicles
+    dept_distance_m: dict[tuple[str, str], float]  # all routed department pairs (empty legs)
     distance_m: dict[tuple[str, str], float]  # department pair -> routed metres
     move_cost_per_unit_m: dict[tuple[str, str, str], float]  # (product, from, to)
     working_hours_per_day: float
@@ -136,6 +140,8 @@ def build_sim_inputs(
     operator_cap: dict[str, int] = {}
     failures: list[FailureSpec] = []
     transporters = 0
+    vehicle_failures: list[FailureSpec] = []
+    vehicle_ids: list[str] = []
     speeds: set[float] = set()
     loads: set[float] = set()
     for r in ds.resources:
@@ -149,6 +155,13 @@ def build_sim_inputs(
             operator_cap[r.department_id] = operator_cap.get(r.department_id, 0) + r.capacity
         elif r.resource_type is ResourceType.TRANSPORTER:
             transporters += r.capacity
+            vehicle_ids += (
+                [r.resource_id]
+                if r.capacity == 1
+                else [f"{r.resource_id}#{k + 1}" for k in range(r.capacity)]
+            )
+            if r.mtbf_h is not None and r.mttr_h is not None:
+                vehicle_failures.append(FailureSpec(r.resource_id, "", 1, r.mtbf_h, r.mttr_h))
             if r.speed_m_s is not None:
                 speeds.add(r.speed_m_s)
             if r.load_unload_min is not None:
@@ -167,7 +180,6 @@ def build_sim_inputs(
         opts,
         transport_speed_m_s=speed,
         load_unload_min=load_min,
-        empty_return_factor=1.0 if opts.empty_return_factor is None else opts.empty_return_factor,
     )
 
     flow_cost = {(f.product_id, f.from_id, f.to_id): f.handling_cost_per_unit_m for f in ds.flows}
@@ -183,6 +195,17 @@ def build_sim_inputs(
             if not math.isfinite(d):
                 raise ValueError(f"no route between {a.department_id} and {b.department_id}")
             dist[a.department_id, b.department_id] = d
+    used = sorted({st.department_id for spec in products for st in spec.steps})
+    dept_dist: dict[tuple[str, str], float] = {}
+    if speed is not None:
+        for x in used:
+            for y in used:
+                if x == y:
+                    continue
+                d = net.distance_m(placed[x].slot_id, placed[y].slot_id)
+                if not math.isfinite(d):
+                    raise ValueError(f"no route between {x} and {y}")
+                dept_dist[x, y] = d
     return SimInputs(
         layout_id=layout_id,
         products=tuple(products),
@@ -190,6 +213,9 @@ def build_sim_inputs(
         operator_capacity=operator_cap,
         failures=tuple(failures),
         transporters=transporters,
+        vehicle_ids=tuple(vehicle_ids),
+        vehicle_failures=tuple(vehicle_failures),
+        dept_distance_m=dept_dist,
         distance_m=dist,
         move_cost_per_unit_m=flow_cost,
         working_hours_per_day=hours_per_day,
@@ -293,18 +319,25 @@ def simulate_replication(
     }
     operators = {d: simpy.Resource(env, capacity=c) for d, c in inputs.operator_capacity.items()}
     timed_transport = opts.transport_speed_m_s is not None
-    transport = simpy.Resource(env, capacity=max(inputs.transporters, 1))
+    vehicle_ids = list(inputs.vehicle_ids)
+    n_vehicles = len(vehicle_ids)
+    fleet = simpy.FilterStore(env)
+    for vid in vehicle_ids:
+        fleet.put(vid)
+    vehicle_at: dict[str, str | None] = {vid: None for vid in vehicle_ids}
+    in_use = {"n": 0}
 
     machine_busy = {d: _Window(warmup, horizon) for d in machines}
     operator_busy = {d: _Window(warmup, horizon) for d in operators}
     machine_down = {d: _Window(warmup, horizon) for d in machines}
     transport_busy = _Window(warmup, horizon)
+    transport_down = _Window(warmup, horizon)
     max_in_use: dict[str, int] = {f"machine:{d}": 0 for d in machines}
     max_in_use.update({f"operator:{d}": 0 for d in operators})
     max_in_use["transporter"] = 0
     capacities = {f"machine:{d}": c for d, c in inputs.machine_capacity.items()}
     capacities.update({f"operator:{d}": c for d, c in inputs.operator_capacity.items()})
-    capacities["transporter"] = max(inputs.transporters, 1)
+    capacities["transporter"] = max(n_vehicles, 1)
 
     state = {"arrived": 0, "completed": 0, "wip_units": 0.0}
     wip_area = {"area": 0.0, "last_t": 0.0}
@@ -314,7 +347,7 @@ def simulate_replication(
     dept_wait: dict[str, list[float]] = {d: [] for d in machines}
     transport_wait: list[float] = []
     completed_units = {"units": 0.0}
-    moved = {"m": 0.0, "cost": 0.0}
+    moved = {"m": 0.0, "cost": 0.0, "empty": 0.0}
     traces: list[BatchTrace] = []
 
     def wip_change(delta_units: float) -> None:
@@ -347,24 +380,34 @@ def simulate_replication(
             )
         if not timed_transport:
             return
-        assert opts.transport_speed_m_s is not None
-        assert opts.load_unload_min is not None and opts.empty_return_factor is not None
-        travel_h = dist / opts.transport_speed_m_s / 3600.0
-        empty_h = travel_h * opts.empty_return_factor
+        assert opts.transport_speed_m_s is not None and opts.load_unload_min is not None
+        speed = opts.transport_speed_m_s
         requested = env.now
-        req = transport.request()
-        yield req
-        max_in_use["transporter"] = max(max_in_use["transporter"], transport.count)
+        got = yield fleet.get()
+        vid = str(got)
+        in_use["n"] += 1
+        max_in_use["transporter"] = max(max_in_use["transporter"], in_use["n"])
         transport_wait.append(env.now - requested)
         start = env.now
-        yield env.timeout(opts.load_unload_min / MIN_PER_H + travel_h)
+        where = vehicle_at[vid]
+        empty = 0.0 if where is None or where == a else inputs.dept_distance_m[where, a]
+        if env.now >= warmup:
+            moved["empty"] += empty
+        yield env.timeout((empty + dist) / speed / 3600.0 + opts.load_unload_min / MIN_PER_H)
+        vehicle_at[vid] = b
+        transport_busy.add(start, env.now)
+        in_use["n"] -= 1
+        yield fleet.put(vid)
 
-        def give_back() -> Generator[simpy.Event, None, None]:
-            yield env.timeout(empty_h)
-            transport_busy.add(start, env.now)
-            transport.release(req)
-
-        env.process(give_back())
+    def vehicle_failure_process(vid: str, f: FailureSpec) -> Generator[simpy.Event, None, None]:
+        rng = stream(seed, f"failure:{f.resource_id}")
+        while True:
+            yield env.timeout(float(rng.exponential(f.mtbf_h)))
+            yield fleet.get(lambda x, v=vid: x == v)  # type: ignore[misc]
+            start = env.now
+            yield env.timeout(float(rng.exponential(f.mttr_h)))
+            transport_down.add(start, env.now)
+            yield fleet.put(vid)
 
     def batch_process(
         bid: int,
@@ -442,6 +485,9 @@ def simulate_replication(
         env.process(arrivals(p))
     for f in inputs.failures:
         env.process(failure_process(f))
+    if timed_transport:
+        for f in inputs.vehicle_failures:
+            env.process(vehicle_failure_process(f.resource_id, f))
     env.run(until=horizon)
     wip_change(0.0)  # close the integral at the horizon
 
@@ -459,9 +505,10 @@ def simulate_replication(
         "queue_time_h_mean": float(np.mean(queue_wait)) if queue_wait else nan,
     }
     if timed_transport:
-        metrics["transporter_utilization"] = transport_busy.total / (
-            window_h * max(inputs.transporters, 1)
-        )
+        fleet_h = window_h * max(n_vehicles, 1)
+        metrics["transporter_utilization"] = transport_busy.total / fleet_h
+        metrics["transporter_downtime_share"] = transport_down.total / fleet_h
+        metrics["empty_distance_m_per_day"] = moved["empty"] / days
         metrics["transport_wait_h_mean"] = float(np.mean(transport_wait)) if transport_wait else nan
     for d, w in machine_busy.items():
         metrics[f"machine_utilization_{d}"] = w.total / (window_h * inputs.machine_capacity[d])

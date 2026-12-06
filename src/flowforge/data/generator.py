@@ -206,13 +206,17 @@ def generate_dataset(cfg: PlantConfig) -> FlowForgeDataset:
                     capacity=ops,
                 )
             )
-    if cfg.resources.transporters:
+    for _ in range(cfg.resources.transporters):  # one resource per vehicle (schema 1.2.0)
         r_n += 1
+        mtbf = cfg.resources.transporter_mtbf_h_range
+        mttr = cfg.resources.transporter_mttr_h_range
         resources.append(
             Resource(
                 resource_id=f"RES-{r_n:03d}",
                 resource_type=ResourceType.TRANSPORTER,
-                capacity=cfg.resources.transporters,
+                capacity=1,
+                mtbf_h=round(_uniform(rng["resources"], mtbf), 1) if mtbf else None,
+                mttr_h=round(_uniform(rng["resources"], mttr), 2) if mttr else None,
                 speed_m_s=cfg.resources.transporter_speed_m_s,
                 load_unload_min=cfg.resources.transporter_load_unload_min,
             )
