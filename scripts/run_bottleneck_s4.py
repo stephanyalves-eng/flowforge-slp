@@ -1,9 +1,11 @@
-"""Bottleneck what-if study and scenario S4 (demand sensitivity) on FF-SLP-002.
+"""Bottleneck study and scenario S4 (demand sensitivity) on FF-SLP-002, from the data only.
 
-Part A: identify the bottleneck from offered load, simulated utilization and queue waits, then
-re-run S0/S2/S3 with HYPOTHETICAL extra machines (copies of the dataset; the data is unchanged).
-Part B (S4): scale demand, re-optimize, cross-evaluate the nominal S2 layout and simulate.
-All inputs are SYNTHETIC; stochastic and transport parameters are unvalidated placeholders.
+Part A: identify the bottleneck (offered load, simulated utilization, queue waits), then add
+machines one at a time to the department with the highest offered load until every offered load is
+below 1 (the stability condition); each step is simulated. Added machines are HYPOTHETICAL copies.
+Part B (S4): demand scenarios are the family demand ranges declared in the data (all low, all
+high, one family at a bound); layouts are re-optimized and the nominal S2 layout is cross-evaluated.
+All inputs are SYNTHETIC (fictitious).
 """
 
 from __future__ import annotations
@@ -15,86 +17,55 @@ from pathlib import Path
 import pandas as pd
 
 from flowforge.core.config import (
-    SimulationConfig,
     load_optimization_config,
     load_plant_config,
     load_simulation_config,
-    load_slp_config,
 )
-from flowforge.core.schemas import LayoutAssignment
 from flowforge.data.generator import generate_dataset
 from flowforge.data.ingestion import validate_all
-from flowforge.optimization.demand_sensitivity import demand_sensitivity, scale_demand
-from flowforge.optimization.objective import build_cost_model
+from flowforge.optimization.demand_sensitivity import (
+    demand_scenarios,
+    demand_sensitivity,
+    set_demand,
+)
 from flowforge.optimization.scenario_manager import run_scenarios
 from flowforge.simulation.experiment import ExperimentOutput, run_experiment
-from flowforge.simulation.model import build_sim_inputs
-from flowforge.simulation.whatif import add_machines, required_extra_machines
+from flowforge.simulation.model import build_sim_inputs, offered_load
+from flowforge.simulation.whatif import add_machines, capacity_ladder
 
 ROOT = Path(__file__).resolve().parents[1]
-FACTORS = (0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.5)  # optimization table
-SIM_FACTORS = (0.8, 1.0, 1.2)  # factors that are also simulated
-TARGET_UTILIZATION = 0.85
 HEAD = (
     "throughput_units_per_day",
     "lead_time_h_mean",
     "queue_time_h_mean",
     "wip_units_mean",
     "batches_in_system_end",
-    "loaded_distance_m_per_day",
     "handling_cost_per_day",
 )
-
-
-def three_shift(cfg: SimulationConfig) -> SimulationConfig:
-    days = cfg.horizon_h / cfg.working_hours_per_day
-    return cfg.model_copy(update={"working_hours_per_day": 24.0, "horizon_h": days * 24.0})
 
 
 def f(x: float, nd: int = 3) -> str:
     return "n/a" if x != x else f"{x:,.{nd}f}"
 
 
-def means_table(out: ExperimentOutput, metrics: tuple[str, ...] = HEAD) -> list[str]:
-    ids = list(out.offered_load)
-    s = {(r["metric"], r["scenario_id"]): r for r in out.summary.to_dict("records")}
-    lines = ["| Metric | " + " | ".join(ids) + " |", "|---|" + "---|" * len(ids)]
-    for m in metrics:
-        cells = [
-            f"{f(s[m, i]['mean'])} [{f(s[m, i]['ci_low'])}, {f(s[m, i]['ci_high'])}]" for i in ids
-        ]
-        lines.append(f"| {m} | " + " | ".join(cells) + " |")
-    return lines
-
-
-def paired_table(out: ExperimentOutput, metrics: tuple[str, ...] = HEAD) -> list[str]:
-    lines = [
-        f"| Metric | Scenario | Diff vs {out.reference} | CI | CI excludes 0 |",
-        "|---|---|---:|---|---|",
-    ]
-    for r in out.paired.to_dict("records"):
-        if r["metric"] in metrics:
-            lines.append(
-                f"| {r['metric']} | {r['scenario_id']} | {f(r['mean_diff'])} | "
-                f"[{f(r['ci_low'])}, {f(r['ci_high'])}] | "
-                f"{'yes' if r['ci_excludes_zero'] else 'no'} |"
-            )
-    return lines
-
-
-def mean_of(out: ExperimentOutput, scenario: str, metric: str) -> float:
+def stat(out: ExperimentOutput, scenario: str, metric: str, col: str = "mean") -> float:
     row = out.summary[(out.summary["scenario_id"] == scenario) & (out.summary["metric"] == metric)]
-    return float(row["mean"].iloc[0])
+    return float(row[col].iloc[0])
+
+
+def cell(out: ExperimentOutput, scenario: str, metric: str) -> str:
+    m, lo, hi = (stat(out, scenario, metric, c) for c in ("mean", "ci_low", "ci_high"))
+    return f"{f(m)} [{f(lo)}, {f(hi)}]"
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", type=Path, default=ROOT / "data" / "processed" / "bottleneck_s4")
     ap.add_argument("--replications", type=int, default=None)
-    ap.add_argument("--factors", type=float, nargs="*", default=list(FACTORS))
     args = ap.parse_args(argv)
 
-    ds = generate_dataset(load_plant_config(ROOT / "configs" / "plant_ff-slp-002.yaml"))
+    plant = load_plant_config(ROOT / "configs" / "plant_ff-slp-002.yaml")
+    ds = generate_dataset(plant)
     if validate_all(ds).errors:
         print("dataset validation errors; aborting", file=sys.stderr)
         return 1
@@ -102,142 +73,166 @@ def main(argv: list[str] | None = None) -> int:
     if args.replications is not None:
         cfg = cfg.model_copy(update={"replications": args.replications})
     opt = load_optimization_config(ROOT / "configs" / "optimization.yaml")
-    slp = load_slp_config(ROOT / "configs" / "slp.yaml")
 
-    sset = run_scenarios(ds, opt, slp, verify=False)
+    sset = run_scenarios(ds, opt, verify=False)
     ds_all = sset.dataset_with_layouts(ds)
-    layouts = {r.scenario_id: r.layout_id for r in sset.results if r.scenario_id != "S1"}
+    pair = {"S0": "L-S0", "S2": "L-S2"}
     args.out.mkdir(parents=True, exist_ok=True)
+    inp0 = build_sim_inputs(ds_all, "L-S0", cfg)
     lines = [
         "# Bottleneck and S4 report: FF-SLP-002",
         "",
-        "> SYNTHETIC data; transport, variability and calendar parameters are unvalidated "
-        "placeholders. Added machines are HYPOTHETICAL what-if copies, not data.",
+        "> SYNTHETIC (fictitious) data. Only dataset information is used. Added machines are "
+        "HYPOTHETICAL copies of existing ones (ids `WHATIF-*`). The data has no transport speed, "
+        "so layouts change distance and handling cost but not times.",
+        "",
+        f"Calendar from the plant data: {inp0.working_hours_per_day:g} working h/day, horizon "
+        f"{inp0.horizon_h:g} h; {cfg.replications} replications; CRN; "
+        f"{cfg.confidence_level:.0%} t-intervals.",
         "",
         "## A. Bottleneck",
         "",
     ]
 
-    # ---- A1 identification (as-is, base calendar)
-    asis = run_experiment(ds_all, layouts, cfg, "S0")
-    depts = sorted(asis.offered_load["S0"])
-    rows = []
-    for d in depts:
-        rows.append(
+    # ---- A1 identification
+    asis = run_experiment(ds_all, pair, cfg, "S0")
+    ident = pd.DataFrame(
+        [
             {
                 "department": d,
                 "offered_load": asis.offered_load["S0"][d],
-                "machine_utilization": mean_of(asis, "S0", f"machine_utilization_{d}"),
-                "queue_wait_h": mean_of(asis, "S0", f"queue_wait_h_mean_{d}"),
+                "machine_utilization": stat(asis, "S0", f"machine_utilization_{d}"),
+                "queue_wait_h": stat(asis, "S0", f"queue_wait_h_mean_{d}"),
             }
-        )
-    ident = pd.DataFrame(rows)
+            for d in sorted(asis.offered_load["S0"])
+        ]
+    )
     ident.to_csv(args.out / "bottleneck_identification.csv", index=False)
     lines += [
-        "### A1. Where does the queue form? (as-is data, base calendar, S0 layout)",
+        "### A1. Where does the queue form? (as-is data)",
         "",
-        "| Dept | Offered load | Simulated machine utilization | Mean queue wait per step (h) |",
+        "| Dept | Offered load | Simulated utilization | Mean queue wait per step (h) |",
         "|---|---:|---:|---:|",
     ]
     for r in ident.to_dict("records"):
         lines.append(
-            f"| {r['department']} | {f(r['offered_load'], 2)} | {f(r['machine_utilization'], 3)} "
-            f"| {f(r['queue_wait_h'], 3)} |"
+            f"| {r['department']} | {f(r['offered_load'], 2)} | {f(r['machine_utilization'])} "
+            f"| {f(r['queue_wait_h'])} |"
         )
-    lines += ["", *means_table(asis), ""]
+    lines.append("")
 
-    # ---- A2 what-if capacity
-    inputs0 = build_sim_inputs(ds_all, layouts["S0"], cfg)
-    extra = required_extra_machines(inputs0, cfg, TARGET_UTILIZATION)
-    relieved_ds = add_machines(ds_all, extra)
-    relieved = run_experiment(relieved_ds, layouts, cfg, "S0")
+    # ---- A2 capacity ladder
+    ladder = capacity_ladder(ds_all, "L-S0", cfg)
     lines += [
-        f"### A2. What if capacity matched demand? (hypothetical +{extra}, target utilization "
-        f"<= {TARGET_UTILIZATION:.0%})",
+        "### A2. Capacity ladder (add one machine to the most loaded department until all "
+        "offered loads are < 1)",
         "",
-        "Offered load after the change: "
-        + ", ".join(f"{d} {v:.2f}" for d, v in sorted(relieved.offered_load["S0"].items())),
-        "",
-        *means_table(relieved),
-        "",
-        "Paired differences vs S0 with relieved capacity:",
-        "",
-        *paired_table(relieved),
-        "",
+        "| Step | Added | Extra machines | Max offered load | Throughput un/day | Lead time h "
+        "| Queue time h | Batches left | Handling/day S0 | Handling/day S2 |",
+        "|---:|---|---|---:|---|---|---|---|---|---|",
     ]
-    for tag, out in (("asis", asis), ("relieved", relieved)):
-        out.replications.to_csv(args.out / f"bottleneck_{tag}_replications.csv", index=False)
-        out.summary.to_csv(args.out / f"bottleneck_{tag}_summary.csv", index=False)
-        out.paired.to_csv(args.out / f"bottleneck_{tag}_paired.csv", index=False)
+    ladder_rows = []
+    for st in ladder:
+        out = run_experiment(add_machines(ds_all, st.extra_machines), pair, cfg, "S0")
+        out.replications.assign(step=st.step).to_csv(
+            args.out / f"ladder_step{st.step}_replications.csv", index=False
+        )
+        out.paired.assign(step=st.step).to_csv(
+            args.out / f"ladder_step{st.step}_paired.csv", index=False
+        )
+        lines.append(
+            f"| {st.step} | {st.added_department or '-'} | "
+            f"{', '.join(f'{d}+{n}' for d, n in sorted(st.extra_machines.items())) or '-'} | "
+            f"{st.max_load:.2f} | {cell(out, 'S0', 'throughput_units_per_day')} | "
+            f"{cell(out, 'S0', 'lead_time_h_mean')} | {cell(out, 'S0', 'queue_time_h_mean')} | "
+            f"{cell(out, 'S0', 'batches_in_system_end')} | "
+            f"{cell(out, 'S0', 'handling_cost_per_day')} | "
+            f"{cell(out, 'S2', 'handling_cost_per_day')} |"
+        )
+        ladder_rows.append(
+            {
+                "step": st.step,
+                "added": st.added_department,
+                "max_load": st.max_load,
+                **{f"{m}_S0": stat(out, "S0", m) for m in HEAD},
+                **{f"{m}_S2": stat(out, "S2", m) for m in HEAD},
+            }
+        )
+    pd.DataFrame(ladder_rows).to_csv(args.out / "ladder_summary.csv", index=False)
+    final = ladder[-1]
+    last = run_experiment(add_machines(ds_all, final.extra_machines), pair, cfg, "S0")
+    lines += [
+        "",
+        "Paired differences S2 - S0 at the last (stable) step:",
+        "",
+        "| Metric | Diff | CI | CI excludes 0 |",
+        "|---|---:|---|---|",
+    ]
+    for r in last.paired.to_dict("records"):
+        if r["metric"] in HEAD:
+            lines.append(
+                f"| {r['metric']} | {f(r['mean_diff'])} | [{f(r['ci_low'])}, {f(r['ci_high'])}] | "
+                f"{'yes' if r['ci_excludes_zero'] else 'no'} |"
+            )
+    lines.append("")
 
-    # ---- B. S4 demand sensitivity
-    base_model = build_cost_model(ds, "L-S0", opt, slp)
-    slot_ids, dept_ids = base_model.slot_ids, base_model.department_ids
-    nominal = sset.get("S2").assignment
-    rows_s4 = demand_sensitivity(ds, opt, slp, args.factors, nominal)
+    # ---- B. S4
+    scenarios = demand_scenarios(ds, plant.families)
+    s2 = sset.get("S2")
+    rows_s4 = demand_sensitivity(ds, opt, scenarios, s2.assignment)
     s4 = pd.DataFrame(
         [
             {
-                "factor": row.factor,
-                "baseline_handling_cost_per_day": row.baseline_handling_cost_per_day,
-                "reopt_handling_cost_per_day": row.reopt_handling_cost_per_day,
-                "reopt_relocated": " ".join(row.reopt_relocated) or "-",
-                "reopt_z": row.reopt_z,
-                "nominal_s2_z": row.nominal_s2_z,
-                "nominal_s2_regret": row.nominal_s2_regret,
-                "baseline_z": row.baseline_z,
+                "scenario": r.scenario_id,
+                "total_demand": r.total_demand_units_per_day,
+                "baseline_handling_per_day": r.baseline_handling_cost_per_day,
+                "nominal_s2_handling_per_day": r.nominal_s2_handling_cost_per_day,
+                "reopt_handling_per_day": r.reopt_handling_cost_per_day,
+                "regret_per_day": r.nominal_s2_regret_per_day,
+                "reopt_relocated": " ".join(r.reopt_relocated) or "-",
+                "same_layout_as_nominal_s2": r.reopt_assignment == s2.assignment,
             }
-            for row in rows_s4
+            for r in rows_s4
         ]
     )
     s4.to_csv(args.out / "s4_optimization.csv", index=False)
     lines += [
-        "## B. S4 demand sensitivity",
+        "## B. S4 demand sensitivity (scenarios = family demand ranges declared in the data)",
         "",
-        "Demand and flow volumes are scaled together; geometry, routing, weights, horizon and "
-        "relocation cost per m2 are unchanged. Z is normalized by each factor's own baseline "
-        "handling cost, so Z is not comparable across factors; handling cost per day is.",
-        "",
-        "| Factor | Baseline handling/day | Re-optimized handling/day | Re-optimized relocates | "
-        "Z (re-opt) | Z (nominal S2) | Regret of nominal S2 |",
-        "|---:|---:|---:|---|---:|---:|---:|",
+        "| Scenario | Total demand un/day | Baseline cost/day | Nominal S2 cost/day | "
+        "Re-optimized cost/day | Regret/day | Same layout as S2 |",
+        "|---|---:|---:|---:|---:|---:|---|",
     ]
-    for row in rows_s4:
+    for r in s4.to_dict("records"):
         lines.append(
-            f"| {row.factor:g} | {f(row.baseline_handling_cost_per_day, 1)} | "
-            f"{f(row.reopt_handling_cost_per_day, 1)} | {' '.join(row.reopt_relocated) or '-'} | "
-            f"{f(row.reopt_z, 4)} | {f(row.nominal_s2_z, 4)} | {f(row.nominal_s2_regret, 4)} |"
+            f"| {r['scenario']} | {f(r['total_demand'], 0)} | "
+            f"{f(r['baseline_handling_per_day'], 1)} | {f(r['nominal_s2_handling_per_day'], 1)} | "
+            f"{f(r['reopt_handling_per_day'], 1)} | {f(r['regret_per_day'], 2)} | "
+            f"{'yes' if r['same_layout_as_nominal_s2'] else 'NO'} |"
         )
-    lines.append("")
-
+    lines += [
+        "",
+        "### Simulated effect (as-is capacity; S0 and S2 layouts)",
+        "",
+        "| Scenario | Max offered load | Throughput un/day | Lead time h | Batches left |",
+        "|---|---:|---|---|---|",
+    ]
     sim_rows = []
-    for tag, c in (("base calendar (2x8 h)", cfg), ("3-shift calendar (3x8 h)", three_shift(cfg))):
-        lines += [f"### Simulated effect of demand ({tag})", ""]
-        for row in (x for x in rows_s4 if x.factor in SIM_FACTORS):
-            scaled = scale_demand(ds, row.factor)
-            extra_rows = tuple(
-                LayoutAssignment(
-                    layout_id="L-S4R", scenario_id="S4R", department_id=d, slot_id=slot_ids[k]
-                )
-                for d, k in zip(dept_ids, row.reopt_assignment, strict=True)
-            )
-            nominal_rows = tuple(a for a in ds_all.layouts if a.layout_id in ("L-S0", "L-S2"))
-            scaled = scaled.model_copy(
-                update={"layouts": tuple(a for a in nominal_rows) + extra_rows}
-            )
-            out = run_experiment(scaled, {"S0": "L-S0", "S2": "L-S2", "S4R": "L-S4R"}, c, "S0")
-            load = max(out.offered_load["S0"].values())
-            lines += [
-                f"**Demand x{row.factor:g}** (max offered load {load:.2f}); S4R = layout "
-                f"re-optimized for this demand",
-                "",
-                *means_table(out),
-                "",
-            ]
-            for rec in out.summary.to_dict("records"):
-                if rec["metric"] in HEAD:
-                    sim_rows.append({"calendar": tag, "factor": row.factor, **rec})
+    for sid, demand in scenarios.items():
+        scaled = set_demand(ds_all, demand)
+        out = run_experiment(scaled, pair, cfg, "S0")
+        lines.append(
+            f"| {sid} | {max(out.offered_load['S0'].values()):.2f} | "
+            f"{cell(out, 'S0', 'throughput_units_per_day')} | "
+            f"{cell(out, 'S0', 'lead_time_h_mean')} | "
+            f"{cell(out, 'S0', 'batches_in_system_end')} |"
+        )
+        for rec in out.summary.to_dict("records"):
+            if rec["metric"] in HEAD:
+                sim_rows.append({"demand_scenario": sid, **rec})
     pd.DataFrame(sim_rows).to_csv(args.out / "s4_simulation_summary.csv", index=False)
+    nominal_load = max(offered_load(inp0).values())
+    lines += ["", f"Nominal demand: max offered load {nominal_load:.2f}."]
     (args.out / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"Wrote bottleneck/S4 outputs to {args.out}")
     return 0

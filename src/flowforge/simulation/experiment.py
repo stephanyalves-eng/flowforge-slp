@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 import zlib
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 import numpy as np
 import pandas as pd
@@ -26,6 +26,7 @@ from flowforge.geometry.routing import RoutingNetwork
 from flowforge.simulation.model import (
     ReplicationOutput,
     SimInputs,
+    SimOptions,
     build_sim_inputs,
     offered_load,
     simulate_replication,
@@ -139,6 +140,7 @@ def run_experiment(
     cfg: SimulationConfig,
     reference: str,
     routing: RoutingNetwork | None = None,
+    options: SimOptions | None = None,
 ) -> ExperimentOutput:
     """Simulate every scenario (scenario_id -> layout_id) for all replications."""
     if reference not in layouts:
@@ -150,8 +152,8 @@ def run_experiment(
     experiments: list[Experiment] = []
     results: list[SimulationResult] = []
     for sid, layout_id in layouts.items():
-        inputs: SimInputs = build_sim_inputs(ds, layout_id, cfg, net)
-        loads[sid] = offered_load(inputs, cfg)
+        inputs: SimInputs = build_sim_inputs(ds, layout_id, cfg, net, options)
+        loads[sid] = offered_load(inputs)
         used = [scenario_seed(s, sid, cfg.common_random_numbers) for s in seeds]
         exp = Experiment(
             experiment_id=f"EXP-SIM-{sid}",
@@ -163,6 +165,7 @@ def run_experiment(
                     "simulation": cfg.model_dump(mode="json"),
                     "scenario": sid,
                     "layout": layout_id,
+                    "options": asdict(options or SimOptions()),
                 }
             ),
             seed_set=tuple(used),

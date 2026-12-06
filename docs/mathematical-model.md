@@ -63,7 +63,7 @@ Routed distances are planned for Phase 3.
 `build_relationship_graph` returns a weighted `networkx.Graph` flagged `geometric=False`. Edges carry
 closeness, REL weight, hard-constraint data and symmetric flow. Nodes carry no coordinates.
 
-# Optimization model (Phase 3)
+# Optimization model (Phase 3, data-only)
 
 ## Routed distance
 `D(k, l)` between slot access points is the shortest path over the corridor rectangles: Manhattan
@@ -71,32 +71,43 @@ within a convex corridor rectangle, with portal nodes where corridors intersect.
 crossing an obstacle are dropped. A slot without a route has `D = inf` (never 0). Distances between
 slots in different corridors use the shortest portal path (an upper bound on a true walkable route).
 
-## Objective
-With `s(i)` the slot of department `i`:
+## Objective (uses only dataset information)
+With `s(i)` the slot of department `i` and `K_ij` the directed handling cost rate from the From-To
+matrix (flows x `handling_cost_per_unit_m`, currency per metre per day):
 
-- `C = sum_{i<j} (K_ij + K_ji) * D(s(i), s(j))` handling cost per day (K in currency/(m*day)).
-- `P = sum_{i<j} W_ij * D(s(i), s(j))` REL term; `W` from `slp.yaml` (negative for X, rewarding separation).
-- `R = sum_i r_i * [s(i) != baseline(i)]`, `r_i = relocation_cost_per_m2 * area_i` (one-off, fixed departments cost 0).
-- `Z = alpha * H * C / C0 + beta * P / Pn + gamma * R / C0`.
+- `C(s) = sum_{i<j} (K_ij + K_ji) * D(s(i), s(j))`: handling cost per day (currency/day).
+- `Z(s) = C(s) / C(baseline)`: relative handling cost (baseline = 1). This is the minimized quantity.
 
-`H` is the horizon in days, `C0` the baseline handling cost over the horizon, `Pn = sum |W_ij| * mean finite slot distance`.
-Handling and relocation share `C0`, so their trade-off is a currency comparison over the horizon.
-Normalization only makes terms dimensionless; `alpha, beta, gamma` are unvalidated placeholders.
+Hard constraints from the data (never traded against cost): slot fit, fixed departments keep their
+slot, one department per slot, hard separations (`min_separation_m` of the REL records), and finite
+routed distance for every pair that carries flow.
 
-## Hard constraints (never traded against cost)
-Slot fit, fixed departments keep their slot, one department per slot, hard separations
-(straight-line slot gap), and finite routed distance for every pair with flow or REL weight.
+No weights, relocation prices or time horizons are used, because the data contains none.
+Disruption is measured with data only: number of relocated departments and their floor area.
+
+## Optional extensions (disabled in the pipeline)
+`CostModel` can add a REL term `beta * P / Pn` (needs numeric REL weights) and a relocation term
+`gamma * R / C0` (needs a price per m2 and a horizon). They exist for users who supply those
+values; the dataset provides none, so `build_cost_model` sets `beta = gamma = 0` by default and the
+scenarios never enable them. The numeric REL weights in `configs/slp.yaml` feed only the Phase 2
+relationship diagram.
+
+## Relocation/cost frontier (S3)
+Instead of choosing a relocation budget, `solve_cpsat(max_relocations=k)` is solved for every
+`k` below the number of moves the global optimum needs. Each distinct layout is a frontier point:
+the cheapest layout using at most `k` moves. The reader sees the whole trade-off.
 
 ## CP-SAT linearization
 `x[i,k]` binary assignment; `y[i,j,k,l]` (i<j) equals `x[i,k]*x[j,l]` enforced by the marginals
-`sum_l y = x[i,k]` and `sum_k y = x[j,l]` (valid for any sign of cost). Coefficients are rounded to
-integers after multiplying by `cost_scale`; CP-SAT proves optimality of that integer model, and the
-exact float objective of the returned layout is recomputed. The difference is bounded by
-`0.5 * (number of cost terms) / cost_scale`. Single worker, fixed seed; a second solve fixes the
-objective and minimizes (fewer moves, lexicographic slot tuple) so ties resolve deterministically.
+`sum_l y = x[i,k]` and `sum_k y = x[j,l]`. Coefficients are rounded to integers after multiplying by
+`cost_scale`; CP-SAT proves optimality of that integer model, and the exact float objective of the
+returned layout is recomputed. The difference is bounded by `0.5 * (number of cost terms) / cost_scale`
+(6.5e-6 on FF-SLP-002). Single worker, fixed seed; a second solve fixes the objective and minimizes
+(fewer moves, lexicographic slot tuple) so ties resolve deterministically.
 
 ## Complexity
 - Assignment with pair costs is a quadratic assignment problem: NP-hard. The CP-SAT model has
-  O(n*m) assignment variables and O(n^2*m^2) pair variables (59 and 700 on FF-SLP-002 after pruning).
+  O(n*m) assignment variables and O(n^2*m^2) pair variables (59 and 425 on FF-SLP-002 after pruning).
 - Exhaustive enumeration: O(m!/(m-n)!) worst case. Verifier only; used when at most 50,000 feasible assignments exist.
-- CRAFT: each iteration evaluates O(n^2 + n*m) neighbours at O(n^2) cost each. Local optimum only.
+- CRAFT: each iteration evaluates O(n^2 + n*m) neighbours at O(n^2) cost each. Local optimum only; it
+  terminates because each accepted move strictly lowers the objective over a finite set.

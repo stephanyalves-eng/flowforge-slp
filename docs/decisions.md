@@ -42,3 +42,13 @@
 - **Capacity target:** minimal added machines so offered load <= 85%; an arbitrary planning target, not derived from data.
 - **S4 = uniform demand scaling** of products and flows together, with re-optimization and cross-evaluation of the nominal S2 layout (regret). Normalizers are recomputed per factor, so Z is only compared within a factor.
 - **Demand range:** optimization over x0.5 to x1.5 (cheap); simulation only at x0.8, x1, x1.2 in both calendars (runtime).
+
+## Data-only audit (supersedes earlier Phase 3-4 decisions)
+- **Rule:** model parameters come from the dataset or are derived from it exactly; unsupported values are removed, not tuned (`docs/parameter-audit.md`). Added to `AGENTS.md`.
+- **Objective** is relative handling cost per day; the weights alpha/beta/gamma, relocation price, cost horizon and S3 budget of 2 are gone. The REL and relocation terms remain in `CostModel` as optional, disabled extensions.
+- **S3 is the relocation/cost frontier** (best layout for each number of allowed moves) instead of one arbitrary budget.
+- **`OptimizationConfig`** keeps only technical fields (seed, solver time limit, integer scale). **`SimulationConfig`** keeps protocol fields; calendar and horizon are derived from the plant (overrides allowed).
+- **Simulation** has no process variability, transport time or rework cap by default (`SimOptions` enables them for what-if/verification only). Rework is geometric from the data rate.
+- **Bottleneck what-if** uses a capacity ladder with the stability condition (offered load < 1) instead of an 85% target; the 3-shift calendar was removed.
+- **S4** uses the family demand ranges declared in the data instead of a grid of factors.
+- Earlier entries above that mention weights, the 85% target, the 3-shift calendar or demand factors describe the superseded design.

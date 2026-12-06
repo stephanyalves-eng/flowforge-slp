@@ -16,17 +16,17 @@
 14. **Coverage** is measured on implemented code only; the 85% target applies to domain code once engines exist.
 
 ## Optimization (Phase 3)
-- All weights (alpha, beta, gamma), the horizon (240 days) and the relocation cost (150 per m2) are
-  **unvalidated placeholders**. Results change with them (see the sensitivity table in `docs/validation-report.md`).
-- Routed distance is a corridor-rectangle Manhattan model, not a measured travel path; multi-corridor
-  routes are an upper bound. No congestion, no vehicle kinematics, no aisle width effects.
-- CRAFT finds a local optimum of a swap/relocate neighbourhood only. On FF-SLP-002 it stays at the
-  baseline under alpha=beta=gamma=1 although a better layout exists.
-- CP-SAT optimality is proven for the integer-scaled model (bounded rounding error), within the slot
-  discretization; it is not optimality for the real plant.
-- Layouts are restricted to the predefined slots; continuous placement is not modelled.
-- S4 scales all products' demand together; non-uniform demand shifts are not covered (see `docs/bottleneck-and-s4-report.md`).
-- Solver runtime is machine dependent; reported runtimes are observations, not guarantees.
+- The objective is the handling cost per day from the dataset. There is no price for relocating a department, so the global optimum moves 7 of 10 departments; the relocation/cost frontier (S3) shows cheaper-to-implement alternatives, but choosing among them needs a criterion the data does not give.
+- REL ratings are qualitative in the data; they constrain only through the hard separations and are reported as a diagnostic. The numeric REL weights of `slp.yaml` are not used for any layout.
+- Routed distance is a corridor-rectangle Manhattan model, not a measured travel path; multi-corridor routes are an upper bound. No congestion, no aisle width effects.
+- CRAFT finds a local optimum of a swap/relocate neighbourhood only (566.76 vs the proven 368.09 per day on FF-SLP-002).
+- CP-SAT optimality is proven for the integer-scaled model (bounded rounding error) within the slot discretization; layouts are restricted to the predefined slots.
+- S4 uses the declared family demand ranges; the declared cost-per-unit-metre ranges are not yet used as scenarios.
 
 ## Simulation (Phase 4)
-See `docs/simulation-model.md`. In short: process variability, transport speed, load/unload time, rework and failure distributions are unvalidated placeholders; the model has no warm-up justified by data, no transporter congestion, no buffer limits and no dispatching rules; the base calendar overloads D05 and D06 (offered load 1.28 and 1.11), so lead time, queue time and WIP in that calendar depend on the 320 h horizon. Confidence intervals come from 30 replications of a synthetic model and say nothing about a real plant.
+See `docs/simulation-model.md` and `docs/parameter-audit.md`.
+- **No time effect of layout.** The dataset has no vehicle speed or handling time, so moves take no time and layouts change only distance and handling cost. Time metrics are identical across layouts by construction.
+- Process times are deterministic (the data has point values); randomness comes from Poisson demand, exponential failures and geometric rework, whose families are conventions for a given mean.
+- The plant is overloaded at D05 (1.28) and D06 (1.11), so lead time, queue time and WIP depend on the 320 h horizon; there is no steady state. No warm-up is used.
+- Machine pools are shared per department; no buffer limits, dispatching rules or transporter congestion; time counts working hours only.
+- Confidence intervals come from 30 replications of a model of fictitious data.

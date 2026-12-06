@@ -5,6 +5,8 @@ Strategy lives in `FlowForge_SLP_Technical_Blueprint.md`; this file is the share
 
 ## Mandatory rules
 1. Never invent results of simulation, optimization or tests. Report only what was executed.
+   Model parameters must come from the dataset (or be derived from it exactly); remove values the
+   data does not support instead of tuning them (see `docs/parameter-audit.md`).
 2. Never change acceptance criteria or expected values just to make tests pass.
 3. Synthetic data is never presented as real measurement. Keep `Provenance.is_synthetic` and disclaimers.
 4. Never claim optimality without solver proof. Heuristic or feasible solutions are labelled as such.

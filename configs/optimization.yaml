@@ -1,12 +1,6 @@
-# Parameters for layout optimization (Phase 3). UNVALIDATED placeholder assumptions.
-# REL weights are read from configs/slp.yaml (single source).
+# Technical solver parameters (Phase 3). They carry no modelling assumption: the objective is
+# built only from dataset information (flows, handling cost per unit-metre, routed distances,
+# hard separations).
 random_seed: 20261122
-alpha_handling: 1.0       # weight of handling cost (normalized by baseline handling cost)
-beta_relationship: 1.0    # weight of REL penalty
-gamma_relocation: 1.0     # weight of relocation cost (same currency scale as handling)
 solver_time_limit_s: 60.0
-horizon_days: 240         # 12 months x 20 working days; handling cost is accumulated over this
-relocation_cost_per_m2: 150.0   # one-off currency per m2 of a relocated department (synthetic)
-low_disruption_max_relocations: 2   # S3: at most 2 departments change slot
-craft_max_iterations: 100
-cost_scale: 1000000       # CP-SAT integer scaling of objective coefficients
+cost_scale: 1000000       # CP-SAT integer scaling of objective coefficients (error bound reported)

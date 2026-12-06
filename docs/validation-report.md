@@ -1,39 +1,39 @@
 # Validation report: Phase 3 optimization (FF-SLP-002)
 
-> **SYNTHETIC data** (seed 20261122). Weights, horizon and relocation cost are unvalidated placeholders.
-> Nothing here measures a real plant. Numbers come from `scripts/run_optimization.py` as run on 2026-12-06.
+> **SYNTHETIC (fictitious) data**, seed 20261122. The objective is the handling cost per day computed
+> from the dataset (flows, cost per unit-metre, routed distances). No weights, prices or horizons
+> are used (see `docs/parameter-audit.md`). Numbers come from `scripts/run_optimization.py`.
 
-## Scenarios (alpha = beta = gamma = 1, horizon 240 days)
+## Scenarios and the relocation/cost frontier
 
-| Scenario | Method | Status | Claim | Z | Handling/day | Relocated | Verified by enumeration |
-|---|---|---|---|---:|---:|---|---|
-| S0 | baseline | BASELINE | not_applicable | 1.4560 | 707.8 | - | n/a |
-| S1 | CRAFT | LOCAL_OPTIMUM | local_optimum_only | 1.4560 | 707.8 | - | n/a |
-| S2 | CP-SAT | OPTIMAL | proven_optimal_scaled_model | 1.2288 | 476.1 | D05, D08, D09 | yes |
-| S3 | CP-SAT (1-2 moves) | OPTIMAL | proven_optimal_scaled_model | 1.5195 | 592.0 | D05, D09 | yes |
+| Scenario | Method | Claim | Handling/day | vs S0 | Departments moved | Area moved m2 | Verified by enumeration |
+|---|---|---|---:|---:|---:|---:|---|
+| S0 | baseline | not_applicable | 707.81 | 1.000 | 0 | 0 | n/a |
+| S1 | CRAFT | local_optimum_only | 566.76 | 0.801 | 4 (D02 D04 D06 D09) | 1160 | n/a |
+| S3-K1 | CP-SAT, <= 1 move | proven_optimal_scaled_model | 679.71 | 0.960 | 1 (D06) | 320 | yes |
+| S3-K2 | CP-SAT, <= 2 moves | proven_optimal_scaled_model | 580.96 | 0.821 | 2 (D02 D06) | 620 | yes |
+| S3-K3 | CP-SAT, <= 3 moves | proven_optimal_scaled_model | 463.22 | 0.654 | 3 (D05 D08 D09) | 580 | yes |
+| S3-K5 | CP-SAT, <= 5 moves | proven_optimal_scaled_model | 428.16 | 0.605 | 5 | 1180 | yes |
+| S3-K6 | CP-SAT, <= 6 moves | proven_optimal_scaled_model | 401.91 | 0.568 | 6 | 1420 | yes |
+| S2 | CP-SAT global | proven_optimal_scaled_model | **368.09** | **0.520** | 7 (D02 D03 D05 D06 D07 D08 D09) | 1580 | yes |
 
-CP-SAT: 59 assignment variables, 700 pair variables; S2 bound 1.228823, gap 0, runtime 0.37 s;
-S3 bound 1.519524, gap 0, runtime 0.08 s; rounding bound 1.25e-5. All four layouts pass the geometry checks (0 issues).
-Feasible assignments: 1992, so exhaustive enumeration was possible and agreed with CP-SAT for S2 and S3.
+K = 4 gives the same layout as K = 3 and K = 7 the same as S2, so they are not repeated. All layouts
+pass the geometry checks (0 issues). CP-SAT gaps are 0; the rounding bound of the integer-scaled
+model is 6.5e-6 of relative cost. The feasible set has 1992 assignments, so enumeration confirmed
+every CP-SAT result.
 
-## Findings, stated plainly
-1. **S2 beats the baseline** by 0.227 in Z (about 33% lower handling cost per day, 707.8 to 476.1), but only because it relocates three departments; relocation cost is included in Z at the placeholder rate.
-2. **CRAFT did not improve S0.** Under these weights no single swap/relocate improves Z. This is a limit of the heuristic, not a statement that the baseline is good.
-3. **S3 is worse than S0 in Z** (1.5195 vs 1.4560): with at most two moves, the relocation cost outweighs the handling gain. It is reported, not tuned.
-4. Results depend strongly on the placeholder weights (sensitivity below). Do not use these numbers for decisions.
-
-## Weight sensitivity (alpha = 1; exhaustive optimum vs CRAFT from baseline)
-See the full 20-row table in `data/processed/optimization/report.md` (regenerate with the script). Highlights:
-- gamma >= 1 with beta = 0: optimum equals the baseline (relocation never pays).
-- gamma = 0.25, beta = 0.5: CRAFT is 0.4053 above the optimum (worst case in the grid).
-- beta = 2, gamma between 0.25 and 1: CRAFT reaches the optimum (D05, D08, D09); at gamma = 0 or 2 it does not (gaps 0.0893 and 0.1270).
+## Findings
+1. **The global optimum cuts handling cost by 48%** (707.81 to 368.09 per day) but moves 7 of 10 departments (1580 m2). Without any price for moving, nothing in the data limits the number of moves, so this is the cost-minimal layout, not a recommendation.
+2. **The frontier shows the trade-off.** One move (D06) saves 4%; two moves 18%; three moves (D05, D08, D09) 35% for only 580 m2 moved, less floor area than K=2 (620 m2). Choosing among these needs a cost or disruption criterion that the data does not provide.
+3. **CRAFT stops at a local optimum** (566.76, 20% below baseline) and misses the proven optimum by 198.67 per day. It is reported as a heuristic only.
+4. **Qualitative REL check** (mean routed distance of A-rated pairs): 32.2 m (S0), 27.3 (S1), 16.6 m (S2). The optimum also brings A-rated pairs closer without using any numeric REL weight. X pairs stay within their hard separation.
 
 ## Verification
-- Hand-calculated objective on a 3-department fixture; hand-calculated routed distances.
-- CP-SAT equals exhaustive enumeration on 60 random small instances (Hypothesis) and the dataset scenarios.
-- CRAFT never worse than baseline, never better than the optimum, strictly improving history.
+- Hand-calculated objective and routed distances on a 3-department fixture.
+- CP-SAT equals exhaustive enumeration on 60 random small instances (Hypothesis) and on the dataset scenarios.
+- CRAFT never worse than the baseline, never better than the optimum, strictly improving history.
+- The frontier is monotone: more allowed moves never cost more.
 - Determinism: identical results across repeated runs.
-- Test suite: 130 passed, coverage 98% (see CI).
 
 ## Not covered
-S4 demand sensitivity; weight validation; routing validation against measured paths; simulation (Phase 4).
+Cost of moving a department, REL weights, time effects of layout (the data has no vehicle speed), validation against real data.

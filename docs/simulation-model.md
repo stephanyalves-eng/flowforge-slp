@@ -3,28 +3,27 @@
 SimPy discrete-event model in `src/flowforge/simulation/` (`model.py`, `experiment.py`). It is kept
 separate from the optimization code: it reads only the dataset and a layout id.
 
-## What is modelled
-- **Demand:** Poisson batch arrivals per product; rate = `demand_per_day / batch_size / working_hours_per_day`.
+## What is modelled (dataset information only)
+- **Demand:** Poisson batch arrivals per product; rate = `demand_per_day / batch_size / working_hours_per_day`. The data gives only the mean, so exponential inter-arrival times are the minimal-information choice.
 - **Routing:** each batch visits its routing steps in order, starting at the first department (no inbound transport).
-- **Processing:** a batch holds one machine unit and then one operator unit (if the department has operators) for `setup + process`. Process time is gamma distributed with the data mean and a configured CV (`process_time_cv`, placeholder). Setup is deterministic.
-- **Rework:** after each step, up to `max_rework_attempts` extra process-time repeats, each with probability `rework_rate` (consecutive).
-- **Downtime:** exponential up/down times from `mtbf_h`/`mttr_h`. Repair is non-preemptive: it waits for the running batch and removes the resource's capacity from the department pool.
-- **Transport:** a transporter is held for `load_unload_min + routed distance / speed`, then returns empty for `empty_return_factor` x travel time. Routed distance comes from `RoutingNetwork` and the layout. **This is the only channel through which a layout changes performance.**
-- **Shift calendar:** simulated time counts working hours only (`working_hours_per_day` = shifts x shift hours). Nights, breaks and shift handover are not modelled.
+- **Processing:** a batch holds one machine unit and then one operator unit (if the department has operators) for `setup + process`, both from the data (deterministic).
+- **Rework:** after each processing the step repeats with probability `rework_rate` (geometric number of repeats, no cap).
+- **Downtime:** exponential up/down times with the data means `mtbf_h`/`mttr_h`. Repair is non-preemptive: it waits for the running batch and removes the resource's capacity from the department pool.
+- **Calendar:** `working_hours_per_day = shifts_per_day x shift_duration_h` and horizon `= working_days_per_month x working_hours_per_day`, both from the plant data. Time counts working hours only; nights are not simulated.
+- **Transport:** the data has no vehicle speed, so moves take no time. Each move records the routed distance of the layout and the handling cost (`batch size x distance x cost per unit-metre` of the matching flow). `SimOptions` can add a transport time model, gamma process variability or a rework cap for what-if and verification only.
 
 ## Experimental protocol
-- Terminating simulation from an empty plant, warm-up 0 h (no steady state is claimed, and none exists when a department is overloaded). Warm-up truncation is implemented and tested but not justified by data, so it is off.
-- 30 independent replications (seeds from `SeedSequence(base_seed).spawn`), recorded in each `Experiment`.
-- Common random numbers: random draws are keyed by product (arrivals, per-batch process factors, rework) and by machine (failures), never by event order, so every layout sees the same demand and failures for the same seed.
-- 95% Student-t intervals over replication values; paired differences use the same replication seed. Undefined metrics are NaN and excluded (the `n` column says how many replications were used).
+- Terminating simulation from an empty plant, warm-up 0 h. Warm-up truncation is implemented and tested but not used: the base data is overloaded, so there is no steady state.
+- 30 independent replications (seeds from `SeedSequence(base_seed).spawn`), recorded in each `Experiment`; achieved precision is reported.
+- Common random numbers: random draws are keyed by product (arrivals, rework, per-batch sub-seed) and by machine (failures), never by event order, so every layout sees the same demand and failures for the same seed.
+- 95% Student-t intervals over replication values; paired differences use the same replication seed. Undefined metrics are NaN and excluded (`n` says how many replications were used).
 
 ## Metric definitions
 - `throughput_units_per_day`: units of batches completed inside the window / working days in the window.
-- `lead_time_h_mean`: arrival to completion, batches completed in the window (biased low when a backlog exists: unfinished batches are excluded; see `batches_in_system_end`).
-- `cycle_time_h_mean`: first operation start to completion.
-- `queue_time_h_mean`: waiting for machine and operator, summed over steps. `transport_wait_h_mean`: waiting for a transporter, per move.
+- `lead_time_h_mean`: arrival to completion, batches completed in the window (biased low when a backlog exists; see `batches_in_system_end`).
+- `cycle_time_h_mean`: first operation start to completion. `queue_time_h_mean`: waiting for machine and operator summed over steps; `queue_wait_h_mean_<dept>`: per step at one department.
 - `wip_units_mean`: time-average units in the system. `machine_utilization_*`: busy share of scheduled time (includes operator waiting while a machine is held). `machine_downtime_share_*`: repair share.
-- `loaded_distance_m_per_day`: metres travelled loaded by transporters per working day. `handling_cost_per_day`: units x distance x `handling_cost_per_unit_m` of the matching flow.
+- `loaded_distance_m_per_day` and `handling_cost_per_day`: routed metres and cost of moves started in the window, per working day.
 - `offered_load` (not a simulation output): expected utilization if all demand were served, including availability and rework. A value >= 1 means the queue grows for the whole horizon.
 
 ## Verification performed
@@ -38,10 +37,8 @@ separate from the optimization code: it reads only the dataset and a layout id.
 - Determinism, seed sensitivity, CRN (same demand under different layouts), CI and paired-difference arithmetic.
 
 ## Limitations
-- Process variability, transport speed, load/unload time, rework behaviour and failure distributions are **unvalidated placeholders**; the data has no measured times.
-- The model is not validated against any real plant; the data is synthetic.
-- Transporters are anonymous and served first-come first-served (no dispatching rule), and the model has no congestion, blocking in corridors, battery or forklift positions (the empty return time is an assumed fraction of travel time).
+- No time effect of layout (no vehicle speed in the data); see `docs/parameter-audit.md`.
+- Process times are deterministic because the data has point values; failures and demand use exponential/Poisson families for the given means (a convention, not a measurement).
 - Machine pools are shared per department, not individual machines; failures take capacity out of the pool.
-- No buffer limits, so no blocking or starvation between departments.
-- No scheduling rules: queues are FIFO (machines use priority only for repairs).
+- Transporters are not modelled in the default model; no buffer limits (no blocking or starvation), FIFO queues, no dispatching rules.
 - Calendar compression: nights are not simulated, so failures do not progress overnight.

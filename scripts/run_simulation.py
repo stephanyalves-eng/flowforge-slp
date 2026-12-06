@@ -1,8 +1,9 @@
-"""Simulate the optimization scenarios S0-S3 on FF-SLP-002 (SimPy, replications, CRN).
+"""Simulate the optimization scenarios on FF-SLP-002 (SimPy, replications, CRN).
 
-Layouts come from the Phase 3 optimization scenarios (same configs). Two calendars are run and
-labelled: the declared base calendar (2 shifts x 8 h) and a 3-shift sensitivity calendar. All
-inputs are SYNTHETIC; stochastic parameters and transport speeds are unvalidated placeholders.
+Inputs come only from the dataset: demand, routings, process/setup times, rework rates,
+MTBF/MTTR, resource capacities, shift calendar and working days. The data contains no transport
+speed, so moves take no time; each layout still pays its routed distance and handling cost.
+All inputs are SYNTHETIC (fictitious).
 """
 
 from __future__ import annotations
@@ -19,12 +20,12 @@ from flowforge.core.config import (
     load_optimization_config,
     load_plant_config,
     load_simulation_config,
-    load_slp_config,
 )
 from flowforge.data.generator import generate_dataset
 from flowforge.data.ingestion import validate_all
 from flowforge.optimization.scenario_manager import run_scenarios
 from flowforge.simulation.experiment import ExperimentOutput, run_experiment
+from flowforge.simulation.model import build_sim_inputs
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = "S0"
@@ -36,25 +37,20 @@ HEADLINE = (
     "batches_in_system_end",
     "loaded_distance_m_per_day",
     "handling_cost_per_day",
-    "transporter_utilization",
 )
-
-
-def three_shift(cfg: SimulationConfig) -> SimulationConfig:
-    """Same 20 working days, 24 working hours per day (declared alternative calendar)."""
-    days = cfg.horizon_h / cfg.working_hours_per_day
-    return cfg.model_copy(update={"working_hours_per_day": 24.0, "horizon_h": days * 24.0})
 
 
 def _fmt(x: float, nd: int = 3) -> str:
     return "n/a" if x != x else f"{x:,.{nd}f}"
 
 
-def _section(title: str, cfg: SimulationConfig, out: ExperimentOutput) -> list[str]:
+def _section(
+    title: str, cfg: SimulationConfig, out: ExperimentOutput, hours: float, horizon: float
+) -> list[str]:
     lines = [
         f"## {title}",
         "",
-        f"Working hours/day {cfg.working_hours_per_day:g}; horizon {cfg.horizon_h:g} h; "
+        f"Working hours/day {hours:g} and horizon {horizon:g} h (from the plant data); "
         f"warm-up {cfg.warmup_h:g} h; {cfg.replications} replications; CRN "
         f"{'on' if cfg.common_random_numbers else 'off'}; {cfg.confidence_level:.0%} t-intervals.",
         "",
@@ -108,7 +104,6 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--plant-config", type=Path, default=ROOT / "configs" / "plant_ff-slp-002.yaml")
     ap.add_argument("--opt-config", type=Path, default=ROOT / "configs" / "optimization.yaml")
-    ap.add_argument("--slp-config", type=Path, default=ROOT / "configs" / "slp.yaml")
     ap.add_argument("--sim-config", type=Path, default=ROOT / "configs" / "simulation.yaml")
     ap.add_argument("--out", type=Path, default=ROOT / "data" / "processed" / "simulation")
     ap.add_argument("--replications", type=int, default=None, help="override (default: config)")
@@ -122,51 +117,50 @@ def main(argv: list[str] | None = None) -> int:
     if args.replications is not None:
         cfg = cfg.model_copy(update={"replications": args.replications})
 
-    opt_set = run_scenarios(
-        ds,
-        load_optimization_config(args.opt_config),
-        load_slp_config(args.slp_config),
-        verify=False,
-    )
+    opt_set = run_scenarios(ds, load_optimization_config(args.opt_config), verify=False)
     ds_all = opt_set.dataset_with_layouts(ds)
     layouts = {r.scenario_id: r.layout_id for r in opt_set.results}
 
-    base = run_experiment(ds_all, layouts, cfg, REFERENCE)
-    alt_cfg = three_shift(cfg)
-    alt = run_experiment(ds_all, layouts, alt_cfg, REFERENCE)
+    out = run_experiment(ds_all, layouts, cfg, REFERENCE)
+    inp = build_sim_inputs(ds_all, layouts[REFERENCE], cfg)
 
     args.out.mkdir(parents=True, exist_ok=True)
-    for tag, out in (("base", base), ("three_shift", alt)):
-        out.replications.to_csv(args.out / f"replications_{tag}.csv", index=False)
-        out.summary.to_csv(args.out / f"summary_{tag}.csv", index=False)
-        out.paired.to_csv(args.out / f"paired_{tag}.csv", index=False)
-        pd.DataFrame([r.model_dump() for r in out.results]).to_csv(
-            args.out / f"results_{tag}.csv", index=False
-        )
+    out.replications.to_csv(args.out / "replications.csv", index=False)
+    out.summary.to_csv(args.out / "summary.csv", index=False)
+    out.paired.to_csv(args.out / "paired.csv", index=False)
+    pd.DataFrame([r.model_dump() for r in out.results]).to_csv(
+        args.out / "results.csv", index=False
+    )
     (args.out / "experiments.json").write_text(
-        json.dumps(
-            {
-                tag: [e.model_dump(mode="json") for e in out.experiments]
-                for tag, out in (("base", base), ("three_shift", alt))
-            },
-            indent=2,
-            sort_keys=True,
-        ),
+        json.dumps([e.model_dump(mode="json") for e in out.experiments], indent=2, sort_keys=True),
         encoding="utf-8",
     )
+    precision = {
+        r["metric"]: float(r["rel_half_width"])
+        for r in out.summary.to_dict("records")
+        if r["scenario_id"] == REFERENCE
+    }
     lines = [
-        "# Simulation report: FF-SLP-002 scenarios S0-S3",
+        "# Simulation report: FF-SLP-002 scenarios",
         "",
-        "> SYNTHETIC data. Transport speed, load/unload time, process-time variability and "
-        "calendars are unvalidated placeholders. Differences below are properties of this model, "
-        "not measurements of a real plant.",
+        "> SYNTHETIC (fictitious) data. Only dataset information is used: the data has no "
+        "transport speed or process-time variability, so moves take no time and process times "
+        "are deterministic. Randomness comes from Poisson demand, machine failures (MTBF/MTTR) "
+        "and rework.",
         "",
-        "Layout objective values (Phase 3, Z): "
-        + ", ".join(f"{r.scenario_id}={r.breakdown.z_total:.4f}" for r in opt_set.results),
+        "Handling cost per day of each layout in the optimization (planned): "
+        + ", ".join(
+            f"{r.scenario_id}={r.breakdown.handling_cost_per_day:,.1f}" for r in opt_set.results
+        ),
         "",
-        *_section("Base calendar (2 shifts x 8 h)", cfg, base),
+        *_section("Results", cfg, out, inp.working_hours_per_day, inp.horizon_h),
         "",
-        *_section("Sensitivity calendar (3 shifts x 8 h)", alt_cfg, alt),
+        "Precision (S0 relative CI half-width): "
+        + ", ".join(
+            f"{m} {precision[m]:.1%}"
+            for m in HEADLINE
+            if m in precision and precision[m] == precision[m]
+        ),
     ]
     (args.out / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"Wrote simulation outputs to {args.out}")

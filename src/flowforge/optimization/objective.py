@@ -1,4 +1,8 @@
-"""Composite layout objective and feasibility rules (shared by CRAFT, CP-SAT and verification).
+"""Layout objective and feasibility rules (shared by CRAFT, CP-SAT and verification).
+
+The pipeline uses the data-only objective ``Z = C / C_baseline`` (handling cost per day relative to
+the baseline layout). The REL and relocation terms below are optional extensions that need
+user-supplied weights/prices; the dataset contains none, so they are disabled (beta = gamma = 0).
 
 Definitions (see docs/mathematical-model.md). With ``s(i)`` the slot of department ``i`` and
 ``D`` the routed slot-to-slot distance (metres):
@@ -21,13 +25,13 @@ slot, hard separations, and finite routed distance for every pair that carries f
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
 import numpy as np
 from numpy.typing import NDArray
 
-from flowforge.core.config import OptimizationConfig, SlpConfig
-from flowforge.core.schemas import FlowForgeDataset, LayoutAssignment
+from flowforge.core.schemas import Closeness, FlowForgeDataset, LayoutAssignment
 from flowforge.core.units import GEOM_EPS_M
 from flowforge.geometry.layout import layout_slots, slot_gap_m
 from flowforge.geometry.routing import RoutingNetwork
@@ -196,11 +200,21 @@ def _freeze(a: Matrix) -> Matrix:
 def build_cost_model(
     ds: FlowForgeDataset,
     baseline_layout_id: str,
-    opt: OptimizationConfig,
-    slp: SlpConfig,
     routing: RoutingNetwork | None = None,
+    *,
+    beta: float = 0.0,
+    gamma: float = 0.0,
+    rel_weights: Mapping[Closeness, float] | None = None,
+    relocation_cost_per_m2: float = 0.0,
+    horizon_days: float = 1.0,
 ) -> CostModel:
-    """Build the cost model of ``ds`` with ``baseline_layout_id`` as the reference layout."""
+    """Build the cost model of ``ds`` with ``baseline_layout_id`` as the reference layout.
+
+    Default (data-only) model: ``Z = handling cost per day / baseline handling cost per day``.
+    The REL term (``beta`` with user-supplied ``rel_weights``) and the relocation term (``gamma``
+    with a user-supplied price per m2 and horizon) are optional extensions; no value for them is
+    contained in the data, so the pipeline never enables them.
+    """
     ft = build_from_to(ds)
     ids = ft.department_ids
     slot_ids = tuple(s.slot_id for s in ds.slots)
@@ -211,7 +225,13 @@ def build_cost_model(
     pair_cost = _freeze(np.asarray(k_dir + k_dir.T, dtype=np.float64))
     dist = _freeze(net.matrix(slot_ids))
     gap = _freeze(np.array([[slot_gap_m(a, b) for b in slots] for a in slots], dtype=np.float64))
-    weights = _freeze(rel_weight_matrix(ds.relationships, slp.relationship_weights, ids))
+    if beta > 0 and rel_weights is None:
+        raise ValueError("beta > 0 requires rel_weights")
+    weights = _freeze(
+        rel_weight_matrix(ds.relationships, rel_weights, ids)
+        if rel_weights is not None
+        else np.zeros((len(ids), len(ids)))
+    )
 
     compat = compatible_slots(ds, baseline_layout_id)
     slot_pos = {sid: k for k, sid in enumerate(slot_ids)}
@@ -226,9 +246,7 @@ def build_cost_model(
 
     dept = {d.department_id: d for d in ds.departments}
     reloc = _freeze(
-        np.array(
-            [0.0 if dept[d].fixed else opt.relocation_cost_per_m2 * dept[d].area_m2 for d in ids]
-        )
+        np.array([0.0 if dept[d].fixed else relocation_cost_per_m2 * dept[d].area_m2 for d in ids])
     )
     pos = {d: i for i, d in enumerate(ids)}
     hard = tuple(
@@ -238,7 +256,7 @@ def build_cost_model(
     )
 
     n = len(ids)
-    c0 = opt.horizon_days * sum(
+    c0 = horizon_days * sum(
         float(pair_cost[i, j]) * float(dist[baseline[i], baseline[j]])
         for i in range(n)
         for j in range(i + 1, n)
@@ -260,10 +278,10 @@ def build_cost_model(
         relocation_cost=reloc,
         hard_separations=hard,
         slot_gap=gap,
-        alpha=opt.alpha_handling,
-        beta=opt.beta_relationship,
-        gamma=opt.gamma_relocation,
-        horizon_days=opt.horizon_days,
+        alpha=1.0,
+        beta=beta,
+        gamma=gamma,
+        horizon_days=horizon_days,
         handling_norm=c0,
         rel_norm=pn,
     )

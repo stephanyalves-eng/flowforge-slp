@@ -5,7 +5,7 @@ import math
 
 import pytest
 
-from flowforge.core.config import OptimizationConfig, SlpConfig
+from flowforge.core.config import SlpConfig
 from flowforge.core.schemas import FlowForgeDataset
 from flowforge.geometry.routing import RoutingNetwork
 from flowforge.optimization.cpsat import solve_cpsat
@@ -19,24 +19,29 @@ from flowforge.optimization.objective import (
 )
 
 
-def opt_config(gamma: float = 0.0, beta: float = 1.0) -> OptimizationConfig:
-    return OptimizationConfig(
-        random_seed=1,
-        alpha_handling=1.0,
-        beta_relationship=beta,
-        gamma_relocation=gamma,
-        solver_time_limit_s=30.0,
-        horizon_days=240.0,
+def ext_model(
+    ds: FlowForgeDataset,
+    slp: SlpConfig,
+    beta: float = 1.0,
+    gamma: float = 0.0,
+    routing: RoutingNetwork | None = None,
+) -> CostModel:
+    """Model with the OPTIONAL REL/relocation extensions switched on (user-supplied values)."""
+    return build_cost_model(
+        ds,
+        "L-S0",
+        routing,
+        beta=beta,
+        gamma=gamma,
+        rel_weights=slp.relationship_weights,
         relocation_cost_per_m2=150.0,
-        low_disruption_max_relocations=2,
-        craft_max_iterations=50,
-        cost_scale=1_000_000,
+        horizon_days=240.0,
     )
 
 
 @pytest.fixture()
 def tiny_model(tiny_dataset: FlowForgeDataset, slp_config: SlpConfig) -> CostModel:
-    return build_cost_model(tiny_dataset, "L-S0", opt_config(gamma=0.0), slp_config)
+    return ext_model(tiny_dataset, slp_config)
 
 
 # Hand calculation (tiny dataset, see conftest):
@@ -77,7 +82,7 @@ def test_exhaustive_hand_calculated_optimum(tiny_model: CostModel) -> None:
 def test_relocation_cost_hand_calculated(
     tiny_dataset: FlowForgeDataset, slp_config: SlpConfig
 ) -> None:
-    m = build_cost_model(tiny_dataset, "L-S0", opt_config(gamma=1.0), slp_config)
+    m = ext_model(tiny_dataset, slp_config, gamma=1.0)
     b = m.evaluate((1, 0, 2))  # D01 and D02 move; each 90 m2 * 150 = 13500
     assert b.relocation_cost == pytest.approx(27000.0)
     assert b.relocated_departments == ("D01", "D02")
@@ -100,7 +105,7 @@ def test_hard_separation_and_not_allowed(
         d.model_copy(update={"fixed": d.department_id == "D01"}) for d in tiny_dataset.departments
     )
     ds = tiny_dataset.model_copy(update={"departments": fixed})
-    m = build_cost_model(ds, "L-S0", opt_config(), slp_config)
+    m = build_cost_model(ds, "L-S0")
     assert not m.allowed[0, 1]  # fixed D01 may only use its baseline slot
     assert not m.evaluate((1, 0, 2)).feasible
     assert len(list(iter_feasible(m))) == 2
@@ -142,7 +147,7 @@ def test_craft_finds_hand_calculated_optimum(tiny_model: CostModel) -> None:
 def test_craft_accepts_only_improvements(
     dataset_expanded: FlowForgeDataset, slp_config: SlpConfig
 ) -> None:
-    m = build_cost_model(dataset_expanded, "L-S0", opt_config(gamma=0.0, beta=0.0), slp_config)
+    m = build_cost_model(dataset_expanded, "L-S0")
     r = run_craft(m)
     zs = [r.history[0].z_before, *(s.z_after for s in r.history)] if r.history else []
     assert all(b < a for a, b in itertools.pairwise(zs))
@@ -215,5 +220,31 @@ def test_routing_is_used_for_dataset_models(
     tiny_dataset: FlowForgeDataset, slp_config: SlpConfig
 ) -> None:
     net = RoutingNetwork(tiny_dataset.plant, tiny_dataset.slots)
-    m = build_cost_model(tiny_dataset, "L-S0", opt_config(), slp_config, net)
+    m = build_cost_model(tiny_dataset, "L-S0", net)
     assert m.distance_m[0, 2] == pytest.approx(2.0)  # routed, not the 11 m centroid distance
+
+
+def test_default_model_is_data_only(tiny_dataset: FlowForgeDataset) -> None:
+    m = build_cost_model(tiny_dataset, "L-S0")
+    assert (m.alpha, m.beta, m.gamma) == (1.0, 0.0, 0.0)
+    assert not m.rel_weight.any() and not m.relocation_cost.any()
+    base = m.evaluate(m.baseline)
+    assert base.handling_cost_per_day == pytest.approx(1120.0)  # hand calculation above
+    assert base.z_total == pytest.approx(1.0)  # baseline is the reference
+    best = solve_exhaustive(m)
+    assert best.breakdown is not None
+    assert best.breakdown.handling_cost_per_day == pytest.approx(720.0)
+    assert best.breakdown.z_total == pytest.approx(720.0 / 1120.0)
+
+
+def test_rel_term_requires_user_supplied_weights(tiny_dataset: FlowForgeDataset) -> None:
+    with pytest.raises(ValueError, match="rel_weights"):
+        build_cost_model(tiny_dataset, "L-S0", beta=1.0)
+
+
+def test_craft_runs_to_local_optimum_without_cap(tiny_dataset: FlowForgeDataset) -> None:
+    m = build_cost_model(tiny_dataset, "L-S0")
+    free = run_craft(m)
+    assert free.stop_reason == "local_optimum"
+    capped = run_craft(m, max_iterations=0)
+    assert capped.stop_reason == "max_iterations" and capped.assignment == m.baseline

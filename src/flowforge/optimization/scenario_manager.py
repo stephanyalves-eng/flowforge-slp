@@ -1,24 +1,30 @@
-"""Scenarios S0-S3: baseline, CRAFT, CP-SAT and a low-disruption alternative.
+"""Scenarios S0-S3 from dataset information only.
 
-Every scenario is evaluated with the same ``CostModel`` (same data, weights, routing), validated
-with the geometry layer, and reported with the solver status and an explicit optimality claim.
-S4 (demand sensitivity) is not implemented in this phase.
+* S0  baseline layout (reference).
+* S1  CRAFT improvement from S0 (heuristic, local optimum only).
+* S2  CP-SAT global minimum of handling cost per day.
+* S3-K<k>  the relocation/cost frontier: best layout with at most ``k`` relocated departments,
+  for every ``k`` below the number of moves S2 needs. No budget ``k`` is chosen: every distinct
+  frontier point is reported, so the decision between cost and disruption stays with the reader.
 
-Optimality claims are never inflated:
-* S0: ``not_applicable`` (reference layout).
-* S1: ``local_optimum_only`` (heuristic; no global guarantee).
-* S2/S3: ``proven_optimal_scaled_model`` only if CP-SAT returned OPTIMAL; the proof is for the
-  integer-scaled model (see ``rounding_error_bound``). ``verified_by_enumeration`` records an
-  independent exhaustive check when the feasible set was small enough to enumerate.
+The objective is the handling cost per day (flows, cost per unit-metre, routed distances) divided by
+the baseline value. Hard constraints come from the dataset. No weights, prices or horizons are used.
+Disruption is measured with data only: number of relocated departments and relocated floor area.
+
+Optimality claims are never inflated: S0 ``not_applicable``; S1 ``local_optimum_only``; S2 and S3
+``proven_optimal_scaled_model`` only when CP-SAT returned OPTIMAL (proof for the integer-scaled
+model, see ``rounding_error_bound``); ``verified_by_enumeration`` records an independent exhaustive
+check whenever the feasible set is small enough.
 """
 
 from __future__ import annotations
 
 import math
+import time
 from dataclasses import dataclass
 
 import flowforge
-from flowforge.core.config import OptimizationConfig, SlpConfig
+from flowforge.core.config import OptimizationConfig
 from flowforge.core.provenance import config_hash
 from flowforge.core.schemas import Experiment, FlowForgeDataset, LayoutAssignment
 from flowforge.core.validation import ValidationIssue
@@ -43,9 +49,7 @@ ENUMERATION_LIMIT = 50_000  # verify by enumeration only if at most this many as
 class SolverRecord:
     method: str  # baseline | craft | cp-sat
     status: str  # e.g. BASELINE, LOCAL_OPTIMUM, OPTIMAL, FEASIBLE
-    optimality_claim: (
-        str  # not_applicable | local_optimum_only | proven_optimal_scaled_model | not_proven
-    )
+    optimality_claim: str  # not_applicable | local_optimum_only | proven_optimal_scaled_model | ...
     objective: float  # exact objective of the layout (CostModel.evaluate)
     best_bound: float | None
     gap: float | None
@@ -65,6 +69,7 @@ class ScenarioResult:
     assignment: Assignment
     rows: tuple[LayoutAssignment, ...]
     breakdown: ObjectiveBreakdown
+    relocated_area_m2: float
     solver: SolverRecord
     geometry_issues: tuple[ValidationIssue, ...]
     experiment: Experiment
@@ -118,21 +123,21 @@ def _experiment(
     )
 
 
-def _verify(model: CostModel, max_reloc: int | None, min_reloc: int) -> float | None:
-    ex = solve_exhaustive(model, max_reloc, min_reloc)
+def _verify(model: CostModel, max_reloc: int | None) -> float | None:
+    ex = solve_exhaustive(model, max_reloc, 0)
     return ex.breakdown.z_total if ex.breakdown is not None else None
 
 
 def run_scenarios(
     ds: FlowForgeDataset,
     opt: OptimizationConfig,
-    slp: SlpConfig,
     baseline_layout_id: str = "L-S0",
     routing: RoutingNetwork | None = None,
     verify: bool = True,
 ) -> ScenarioSet:
     net = routing or RoutingNetwork(ds.plant, ds.slots)
-    model = build_cost_model(ds, baseline_layout_id, opt, slp, net)
+    model = build_cost_model(ds, baseline_layout_id, net)
+    area = {d.department_id: d.area_m2 for d in ds.departments}
 
     _, truncated = count_feasible_assignments(ds, baseline_layout_id, ENUMERATION_LIMIT)
     enumerable = verify and not truncated
@@ -153,13 +158,15 @@ def run_scenarios(
             else ds
         )
         issues = tuple(check_layout(trial, layout_id, baseline_layout_id))
+        breakdown = model.evaluate(assign)
         return ScenarioResult(
             scenario_id=scenario_id,
             description=description,
             layout_id=layout_id,
             assignment=assign,
             rows=rows,
-            breakdown=model.evaluate(assign),
+            breakdown=breakdown,
+            relocated_area_m2=sum(area[d] for d in breakdown.relocated_departments),
             solver=solver,
             geometry_issues=issues,
             experiment=_experiment(ds, opt, scenario_id, layout_id, method, params),
@@ -167,7 +174,6 @@ def run_scenarios(
 
     results: list[ScenarioResult] = []
 
-    # ---- S0 baseline
     b0 = model.evaluate(model.baseline)
     results.append(
         finish(
@@ -193,11 +199,8 @@ def run_scenarios(
         )
     )
 
-    # ---- S1 CRAFT
-    import time
-
     t0 = time.perf_counter()
-    craft = run_craft(model, max_iterations=opt.craft_max_iterations)
+    craft = run_craft(model)
     results.append(
         finish(
             "S1",
@@ -218,63 +221,67 @@ def run_scenarios(
                 "heuristic; local optimum of swap/relocate neighbourhood; no global guarantee",
             ),
             "craft",
-            {"max_iterations": opt.craft_max_iterations},
+            {},
         )
     )
 
-    # ---- S2 / S3 CP-SAT
-    # S3 must be a real alternative: 1..K relocations (K = 0 relocations is just the baseline).
-    k_max = opt.low_disruption_max_relocations
-    for sid, desc, cap, floor in (
-        ("S2", "CP-SAT global assignment", None, 0),
-        ("S3", f"CP-SAT low-disruption alternative (1 to {k_max} relocations)", k_max, 1),
-    ):
+    def cpsat_scenario(sid: str, desc: str, cap: int | None) -> ScenarioResult:
         cs = solve_cpsat(
             model,
             scale=opt.cost_scale,
             time_limit_s=opt.solver_time_limit_s,
             seed=opt.random_seed,
             max_relocations=cap,
-            min_relocations=floor,
         )
         if cs.assignment is None or cs.breakdown is None:
             raise RuntimeError(f"{sid}: CP-SAT returned status {cs.status} without a layout")
         verified: bool | None = None
         enum_best: float | None = None
         if enumerable and cs.proven_optimal_scaled_model:
-            enum_best = _verify(model, cap, floor)
+            enum_best = _verify(model, cap)
             verified = enum_best is not None and math.isclose(
                 enum_best, cs.breakdown.z_total, abs_tol=2 * cs.rounding_error_bound + 1e-9
             )
         claim = "proven_optimal_scaled_model" if cs.proven_optimal_scaled_model else "not_proven"
-        results.append(
-            finish(
-                sid,
-                desc,
-                cs.assignment,
-                SolverRecord(
-                    "cp-sat",
-                    cs.status,
-                    claim,
-                    cs.breakdown.z_total,
-                    cs.best_bound,
-                    cs.gap,
-                    cs.runtime_s,
-                    None,
-                    cs.rounding_error_bound,
-                    verified,
-                    enum_best,
-                    f"{cs.n_assignment_vars} assignment vars, {cs.n_pair_vars} pair vars; "
-                    f"tie-break={'on' if cs.tie_broken else 'off'}",
-                ),
+        return finish(
+            sid,
+            desc,
+            cs.assignment,
+            SolverRecord(
                 "cp-sat",
-                {
-                    "max_relocations": cap,
-                    "min_relocations": floor,
-                    "scale": opt.cost_scale,
-                    "time_limit_s": opt.solver_time_limit_s,
-                },
-            )
+                cs.status,
+                claim,
+                cs.breakdown.z_total,
+                cs.best_bound,
+                cs.gap,
+                cs.runtime_s,
+                None,
+                cs.rounding_error_bound,
+                verified,
+                enum_best,
+                f"{cs.n_assignment_vars} assignment vars, {cs.n_pair_vars} pair vars; "
+                f"tie-break={'on' if cs.tie_broken else 'off'}",
+            ),
+            "cp-sat",
+            {
+                "max_relocations": cap,
+                "scale": opt.cost_scale,
+                "time_limit_s": opt.solver_time_limit_s,
+            },
         )
+
+    s2 = cpsat_scenario("S2", "CP-SAT global minimum of handling cost per day", None)
+    results.append(s2)
+
+    # Relocation/cost frontier: best layout with at most k relocations, for k below S2's moves.
+    seen: set[Assignment] = {model.baseline, s2.assignment}
+    for k in range(1, len(s2.breakdown.relocated_departments)):
+        point = cpsat_scenario(
+            f"S3-K{k}", f"CP-SAT best layout with at most {k} relocated department(s)", k
+        )
+        if point.assignment in seen:
+            continue  # same layout as a cheaper or the global point: nothing new on the frontier
+        seen.add(point.assignment)
+        results.append(point)
 
     return ScenarioSet(model, tuple(results), DISTANCE_METHOD_ROUTED, baseline_layout_id)

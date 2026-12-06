@@ -201,22 +201,15 @@ def load_slp_config(path: Path) -> SlpConfig:
 
 # ------------------------------------------------------------------ optimization (Phase 3)
 class OptimizationConfig(FFModel):
-    """Parameters of the layout optimization (CRAFT, CP-SAT, scenarios).
+    """Technical parameters of the solvers. They carry NO modelling assumption.
 
-    The weights and cost assumptions are UNVALIDATED placeholders; use the sensitivity analysis
-    before drawing conclusions. REL weights come from ``SlpConfig`` (single source).
+    The objective uses only dataset information (flows, costs per unit-metre, routed distances,
+    hard separations). Weights, relocation prices and horizons are not part of the model.
     """
 
-    random_seed: int = Field(ge=0)
-    alpha_handling: NonNegFloat
-    beta_relationship: NonNegFloat
-    gamma_relocation: NonNegFloat
-    solver_time_limit_s: PositiveFloat
-    horizon_days: PositiveFloat  # days over which daily handling cost is accumulated
-    relocation_cost_per_m2: NonNegFloat  # one-off currency per m2 of a relocated department
-    low_disruption_max_relocations: int = Field(ge=0)  # S3: at most this many departments move
-    craft_max_iterations: int = Field(ge=1)
-    cost_scale: int = Field(ge=1)  # CP-SAT integer scaling of objective coefficients
+    random_seed: int = Field(ge=0)  # solver determinism
+    solver_time_limit_s: PositiveFloat  # safety limit; status is reported when it binds
+    cost_scale: int = Field(ge=1)  # CP-SAT integer scaling; rounding error bound is reported
 
 
 def load_optimization_config(path: Path) -> OptimizationConfig:
@@ -224,22 +217,19 @@ def load_optimization_config(path: Path) -> OptimizationConfig:
 
 
 class SimulationConfig(FFModel):
-    """Discrete-event simulation parameters. Values flagged 'placeholder' are NOT validated."""
+    """Simulation protocol. Calendar and horizon come from the plant data unless overridden.
+
+    Process variability, transport speed and similar quantities are NOT here: the data does not
+    contain them (see ``SimOptions`` for optional what-if use).
+    """
 
     base_seed: int = Field(ge=0)
-    replications: int = Field(ge=1)
-    warmup_h: NonNegFloat  # working hours discarded from the start (0: terminating simulation)
-    horizon_h: PositiveFloat  # working hours simulated (idle night hours are not modelled)
+    replications: int = Field(ge=1)  # protocol from the project blueprint
+    warmup_h: NonNegFloat  # 0: terminating simulation from an empty plant
     common_random_numbers: bool = True
-    working_hours_per_day: PositiveFloat  # shifts_per_day * shift_hours; converts demand/day
-    process_time_cv: NonNegFloat  # placeholder: gamma coefficient of variation of process time
-    transporter_speed_m_s: PositiveFloat  # placeholder
-    load_unload_min: NonNegFloat  # placeholder: per move
-    empty_return_factor: (
-        NonNegFloat  # placeholder: empty-return time as a fraction of loaded travel
-    )
-    max_rework_attempts: int = Field(ge=0)  # cap on repeated processing per step
-    confidence_level: float = Field(gt=0.0, lt=1.0, default=0.95)
+    confidence_level: float = Field(gt=0.0, lt=1.0, default=0.95)  # statistical convention
+    horizon_h: PositiveFloat | None = None  # None: working_days_per_month x working h/day (data)
+    working_hours_per_day: PositiveFloat | None = None  # None: shifts_per_day x shift_duration_h
 
 
 def load_simulation_config(path: Path) -> SimulationConfig:

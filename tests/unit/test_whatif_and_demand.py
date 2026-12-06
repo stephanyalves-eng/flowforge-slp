@@ -1,20 +1,31 @@
 from __future__ import annotations
 
+import itertools
 from pathlib import Path
 
 import pytest
 
 from flowforge.core.config import (
+    FamilySpec,
     SimulationConfig,
-    SlpConfig,
     load_optimization_config,
+    load_plant_config,
 )
 from flowforge.core.schemas import FlowForgeDataset, Product, Resource, ResourceType
 from flowforge.data.ingestion import validate_all
-from flowforge.optimization.demand_sensitivity import demand_sensitivity, scale_demand
+from flowforge.optimization.demand_sensitivity import (
+    demand_scenarios,
+    demand_sensitivity,
+    set_demand,
+)
 from flowforge.optimization.scenario_manager import run_scenarios
-from flowforge.simulation.model import build_sim_inputs, offered_load, simulate_replication
-from flowforge.simulation.whatif import WHATIF_PREFIX, add_machines, required_extra_machines
+from flowforge.simulation.model import (
+    SimOptions,
+    build_sim_inputs,
+    offered_load,
+    simulate_replication,
+)
+from flowforge.simulation.whatif import WHATIF_PREFIX, add_machines, capacity_ladder
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -26,11 +37,6 @@ def cfg(**kw: object) -> SimulationConfig:
         "warmup_h": 0.0,
         "horizon_h": 320.0,
         "working_hours_per_day": 16.0,
-        "process_time_cv": 0.0,
-        "transporter_speed_m_s": 1.0,
-        "load_unload_min": 1.0,
-        "empty_return_factor": 1.0,
-        "max_rework_attempts": 3,
     }
     base.update(kw)
     return SimulationConfig.model_validate(base)
@@ -67,12 +73,12 @@ def tiny_with_resources(
 def test_add_machines_copies_and_halves_load(tiny_dataset: FlowForgeDataset) -> None:
     ds = tiny_with_resources(tiny_dataset, mtbf={"D01": (8.0, 2.0)})
     c = cfg()
-    before = offered_load(build_sim_inputs(ds, "L-S0", c), c)["D01"]
+    before = offered_load(build_sim_inputs(ds, "L-S0", c))["D01"]
     more = add_machines(ds, {"D01": 1})
     added = [r for r in more.resources if r.resource_id.startswith(WHATIF_PREFIX)]
     assert [(r.department_id, r.mtbf_h, r.mttr_h) for r in added] == [("D01", 8.0, 2.0)]
     assert len(ds.resources) == 4  # original untouched
-    after = offered_load(build_sim_inputs(more, "L-S0", c), c)["D01"]
+    after = offered_load(build_sim_inputs(more, "L-S0", c))["D01"]
     # work 1/6 per h; capacity 1 -> 2 machines, each available 80%
     assert before == pytest.approx((1 / 6) / 0.8)
     assert after == pytest.approx((1 / 6) / 1.6)
@@ -87,41 +93,48 @@ def test_add_machines_errors(tiny_dataset: FlowForgeDataset) -> None:
     assert add_machines(ds, {"D01": 0}).resources == ds.resources
 
 
-def test_required_extra_machines_hand_calculated(tiny_dataset: FlowForgeDataset) -> None:
+def test_capacity_ladder_hand_calculated(tiny_dataset: FlowForgeDataset) -> None:
+    """Make D02 the slow department: work 1.5 machine-equivalents/h at D02, 1/6 elsewhere."""
     ds = tiny_with_resources(tiny_dataset)
-    c = cfg()
-    inp = build_sim_inputs(ds, "L-S0", c)  # every department: load 1/6
-    assert required_extra_machines(inp, c, 0.5) == {}
-    assert required_extra_machines(inp, c, 0.1) == {"D01": 1, "D02": 1, "D03": 1}  # 2 -> 0.083
-    assert required_extra_machines(inp, c, 0.05) == {"D01": 3, "D02": 3, "D03": 3}  # 4 -> 0.0417
-    with pytest.raises(ValueError, match="target"):
-        required_extra_machines(inp, c, 1.0)
+    slow = tuple(
+        r.model_copy(update={"process_time_min_per_unit": 9.0}) if r.department_id == "D02" else r
+        for r in ds.routing
+    )
+    ds = ds.model_copy(update={"routing": slow})  # D02: 1 batch/h x 90 min = 1.5 h of work per h
+    steps = capacity_ladder(ds, "L-S0", cfg())
+    assert [s.step for s in steps] == [0, 1]
+    assert steps[0].offered_load["D02"] == pytest.approx(1.5)
+    assert steps[0].added_department is None and not steps[0].stable
+    assert steps[1].added_department == "D02" and steps[1].extra_machines == {"D02": 1}
+    assert steps[1].offered_load["D02"] == pytest.approx(0.75)  # 1.5 / 2 machines
+    assert steps[1].stable and steps[1].max_load < 1.0
 
 
-def test_required_machines_meet_target_with_failures(tiny_dataset: FlowForgeDataset) -> None:
-    ds = tiny_with_resources(tiny_dataset, mtbf={"D01": (8.0, 2.0), "D02": (4.0, 4.0)})
-    c = cfg()
-    extra = required_extra_machines(build_sim_inputs(ds, "L-S0", c), c, 0.1)
-    fixed = add_machines(ds, extra)
-    load = offered_load(build_sim_inputs(fixed, "L-S0", c), c)
-    assert all(v <= 0.1 + 1e-9 for v in load.values())
-    # one machine fewer in any changed department must miss the target (minimality)
-    for d, n in extra.items():
-        fewer = offered_load(build_sim_inputs(add_machines(ds, {**extra, d: n - 1}), "L-S0", c), c)
-        assert fewer[d] > 0.1
+def test_capacity_ladder_stops_immediately_when_stable(tiny_dataset: FlowForgeDataset) -> None:
+    steps = capacity_ladder(tiny_with_resources(tiny_dataset), "L-S0", cfg())
+    assert len(steps) == 1 and steps[0].stable and steps[0].extra_machines == {}
+
+
+def test_capacity_ladder_accounts_for_failures_and_ties(tiny_dataset: FlowForgeDataset) -> None:
+    ds = tiny_with_resources(tiny_dataset, mtbf={"D01": (1.0, 1.0)})  # D01 available 50%
+    steps = capacity_ladder(ds, "L-S0", cfg())
+    assert steps[0].offered_load["D01"] == pytest.approx((1 / 6) / 0.5)
+    assert steps[-1].stable
+    # the ladder never adds to a department whose load is below the maximum at that step
+    for prev, nxt in itertools.pairwise(steps):
+        assert prev.offered_load[nxt.added_department or ""] == prev.max_load
 
 
 def test_extra_capacity_cuts_waiting_in_simulation(tiny_dataset: FlowForgeDataset) -> None:
     ds = tiny_with_resources(tiny_dataset)
-    p = ds.products[0].model_copy(update={"demand_per_day": 144.0})  # rho = 0.15 / 16 h-day
-    ds = ds.model_copy(update={"products": (p,)})
+    p = ds.products[0].model_copy(update={"demand_per_day": 144.0})
     slow = tuple(r.model_copy(update={"process_time_min_per_unit": 5.0}) for r in ds.routing)
-    ds = ds.model_copy(update={"routing": slow})  # 50 min per batch, 0.9 batch/h -> rho 0.75
-    c = cfg(process_time_cv=1.0, horizon_h=4000.0)
-    one = simulate_replication(build_sim_inputs(ds, "L-S0", c), c, 3).metrics
-    two = simulate_replication(
-        build_sim_inputs(add_machines(ds, {"D01": 1, "D02": 1, "D03": 1}), "L-S0", c), c, 3
-    ).metrics
+    ds = ds.model_copy(update={"products": (p,), "routing": slow})  # 0.9 batch/h x 50 min: rho 0.75
+    c = cfg(horizon_h=4000.0)
+    opts = SimOptions(process_time_cv=1.0)
+    one = simulate_replication(build_sim_inputs(ds, "L-S0", c, options=opts), c, 3).metrics
+    more = add_machines(ds, {"D01": 1, "D02": 1, "D03": 1})
+    two = simulate_replication(build_sim_inputs(more, "L-S0", c, options=opts), c, 3).metrics
     assert two["queue_wait_h_mean_D01"] < 0.25 * one["queue_wait_h_mean_D01"]
     assert two["queue_time_h_mean"] < one["queue_time_h_mean"]
 
@@ -136,48 +149,75 @@ def test_mm1_per_department_queue_wait(tiny_dataset: FlowForgeDataset) -> None:
         if r.department_id == "D01"
     )
     ds = ds.model_copy(update={"products": (p,), "routing": one, "flows": ()})
-    c = cfg(process_time_cv=1.0, horizon_h=12_000.0, warmup_h=500.0)
-    m = simulate_replication(build_sim_inputs(ds, "L-S0", c), c, 11).metrics
-    assert m["queue_wait_h_mean_D01"] == pytest.approx(0.5, rel=0.1)
+    c = cfg(horizon_h=12_000.0, warmup_h=500.0)
+    inp = build_sim_inputs(ds, "L-S0", c, options=SimOptions(process_time_cv=1.0))
+    waits = [
+        simulate_replication(inp, c, seed).metrics["queue_wait_h_mean_D01"] for seed in range(8)
+    ]
+    assert sum(waits) / len(waits) == pytest.approx(0.5, rel=0.05)  # mean over 8 seeds (SE ~ 2%)
 
 
 # ---------------------------------------------------------------- S4 demand sensitivity
-def test_scale_demand(dataset_expanded: FlowForgeDataset) -> None:
-    same = scale_demand(dataset_expanded, 1.0)
-    assert same.products == dataset_expanded.products
-    twice = scale_demand(dataset_expanded, 2.0)
-    assert [p.demand_per_day for p in twice.products] == pytest.approx(
-        [2 * p.demand_per_day for p in dataset_expanded.products]
+def test_set_demand_scales_flows_with_product(dataset_expanded: FlowForgeDataset) -> None:
+    p1 = next(p for p in dataset_expanded.products if p.product_id == "P01")
+    new = set_demand(dataset_expanded, {"P01": p1.demand_per_day * 2})
+    assert next(p for p in new.products if p.product_id == "P01").demand_per_day == pytest.approx(
+        2 * p1.demand_per_day
     )
-    assert sum(f.units_per_day for f in twice.flows) == pytest.approx(
-        2 * sum(f.units_per_day for f in dataset_expanded.flows)
+    old_units = sum(f.units_per_day for f in dataset_expanded.flows if f.product_id == "P01")
+    assert sum(f.units_per_day for f in new.flows if f.product_id == "P01") == pytest.approx(
+        2 * old_units
     )
-    assert not validate_all(twice).errors
-    assert twice.departments == dataset_expanded.departments  # geometry untouched
+    others = [f for f in new.flows if f.product_id != "P01"]
+    assert others == [f for f in dataset_expanded.flows if f.product_id != "P01"]
+    assert not validate_all(new).errors
+    assert new.departments == dataset_expanded.departments  # geometry untouched
+    with pytest.raises(ValueError, match="unknown"):
+        set_demand(dataset_expanded, {"PXX": 1.0})
     with pytest.raises(ValueError, match="positive"):
-        scale_demand(dataset_expanded, 0.0)
+        set_demand(dataset_expanded, {"P01": 0.0})
 
 
-def test_demand_sensitivity_pins_and_regret(
-    dataset_expanded: FlowForgeDataset, slp_config: SlpConfig
-) -> None:
+def test_demand_scenarios_use_declared_ranges(dataset_expanded: FlowForgeDataset) -> None:
+    plant = load_plant_config(ROOT / "configs" / "plant_ff-slp-002.yaml")
+    sc = demand_scenarios(dataset_expanded, plant.families)
+    assert set(sc) == {
+        "ALL_LOW", "ALL_HIGH", "FAM-HOUSING_LOW", "FAM-HOUSING_HIGH",
+        "FAM-SENSOR_LOW", "FAM-SENSOR_HIGH", "FAM-CONTROL_LOW", "FAM-CONTROL_HIGH",
+    }  # fmt: skip
+    fam: dict[str, FamilySpec] = {f.family_id: f for f in plant.families}
+    prod_family = {p.product_id: p.family for p in dataset_expanded.products}
+    for sid, demand in sc.items():
+        for pid, value in demand.items():
+            lo, hi = fam[prod_family[pid]].demand_per_day_range
+            assert value in (lo, hi)
+            if sid.endswith("_LOW") and not sid.startswith("ALL"):
+                assert value == lo
+    assert set(sc["ALL_LOW"]) == set(prod_family)
+    assert set(sc["FAM-SENSOR_HIGH"]) == {p for p, f in prod_family.items() if f == "FAM-SENSOR"}
+
+
+def test_demand_sensitivity_pins_and_regret(dataset_expanded: FlowForgeDataset) -> None:
     opt = load_optimization_config(ROOT / "configs" / "optimization.yaml")
-    sset = run_scenarios(dataset_expanded, opt, slp_config, verify=False)
-    nominal = sset.get("S2").assignment
-    rows = demand_sensitivity(dataset_expanded, opt, slp_config, (0.5, 1.0, 2.0), nominal)
-    by = {r.factor: r for r in rows}
-    assert by[1.0].reopt_z == pytest.approx(1.2288, abs=5e-4)
-    assert by[1.0].reopt_relocated == ("D05", "D08", "D09")
-    assert by[1.0].nominal_s2_regret == pytest.approx(0.0, abs=1e-6)
-    assert all(r.nominal_s2_regret >= -1e-6 for r in rows)
-    assert all(r.reopt_status == "OPTIMAL" for r in rows)
-    # handling cost per day is linear in demand for a fixed layout
-    assert by[2.0].baseline_handling_cost_per_day == pytest.approx(
-        2 * by[1.0].baseline_handling_cost_per_day
-    )
-    assert by[0.5].baseline_handling_cost_per_day == pytest.approx(
-        0.5 * by[1.0].baseline_handling_cost_per_day
-    )
+    s2 = run_scenarios(dataset_expanded, opt, verify=False).get("S2")
+    plant = load_plant_config(ROOT / "configs" / "plant_ff-slp-002.yaml")
+    sc = demand_scenarios(dataset_expanded, plant.families)
+    subset = {k: sc[k] for k in ("ALL_LOW", "ALL_HIGH", "FAM-SENSOR_HIGH")}
+    rows = demand_sensitivity(dataset_expanded, opt, subset, s2.assignment)
+    assert [r.scenario_id for r in rows] == list(subset)
+    for r in rows:
+        assert r.reopt_status == "OPTIMAL"
+        assert r.nominal_s2_regret_per_day >= -1e-6
+        assert r.reopt_handling_cost_per_day <= r.baseline_handling_cost_per_day + 1e-9
+    nominal = demand_sensitivity(
+        dataset_expanded,
+        opt,
+        {"NOMINAL": {p.product_id: p.demand_per_day for p in dataset_expanded.products}},
+        s2.assignment,
+    )[0]
+    assert nominal.reopt_assignment == s2.assignment
+    assert nominal.nominal_s2_regret_per_day == pytest.approx(0.0, abs=1e-6)
+    assert nominal.reopt_handling_cost_per_day == pytest.approx(368.09, abs=0.01)
 
 
 def test_run_bottleneck_s4_script(tmp_path: Path) -> None:
@@ -189,11 +229,12 @@ def test_run_bottleneck_s4_script(tmp_path: Path) -> None:
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    assert mod.main(["--out", str(tmp_path), "--replications", "2", "--factors", "0.6", "1.0"]) == 0
+    assert mod.main(["--out", str(tmp_path), "--replications", "2"]) == 0
     text = (tmp_path / "report.md").read_text(encoding="utf-8")
     assert "HYPOTHETICAL" in text and "S4 demand sensitivity" in text
     for name in (
         "bottleneck_identification.csv",
+        "ladder_summary.csv",
         "s4_optimization.csv",
         "s4_simulation_summary.csv",
     ):

@@ -1,24 +1,27 @@
-"""SimPy discrete-event model of the plant for one layout.
+"""SimPy discrete-event model of the plant for one layout, built only from dataset information.
 
-Model (all assumptions listed in docs/simulation-model.md):
+Model (assumptions and limits are listed in docs/simulation-model.md):
 
 * Product batches arrive as a Poisson process (rate = demand/day / batch size / working hours
-  per day) at the first department of their routing.
+  per day) at the first department of their routing. The data gives only the mean demand, so the
+  exponential inter-arrival family is the minimal-information choice.
 * A batch visits its routing steps in order. At each step it seizes one unit of the
   department's machine pool, then one operator (if the department has operators), and holds
-  both for ``setup + process`` time. Process time is gamma distributed (mean from the data,
-  coefficient of variation from the config); each rework attempt repeats the process time.
-* Machines fail with exponential up/down times (``mtbf_h``/``mttr_h``). A repair waits for the
-  current batch to finish (non-preemptive) and removes ``capacity`` units from the pool.
-* Between departments a batch seizes a transporter for ``load/unload + routed distance / speed``.
-  The transporter then returns empty for ``empty_return_factor`` times the travel time.
-  Distances come from the layout through ``RoutingNetwork``: this is the only link between the
-  layout and the simulated performance.
-* Time counts working hours only; nights and breaks are not simulated.
+  both for ``setup + process`` time, with the process time given by the data (deterministic).
+* Rework: after each processing the step is repeated with probability ``rework_rate`` (geometric
+  number of repeats; data only).
+* Machines fail with exponential up/down times whose means are ``mtbf_h`` and ``mttr_h`` (data
+  gives only the means). A repair waits for the running batch and removes ``capacity`` units.
+* Working calendar and horizon come from the plant data (shifts, shift hours, working days).
+  Simulated time counts working hours only.
+* Transport: the data contains no vehicle speed or load/unload times, so by default moves take
+  no time. Each move still records the routed distance of the layout and the handling cost
+  (``batch size x distance x cost per unit-metre`` from the flows). ``SimOptions`` can switch on
+  a transport time model for what-if studies; nothing in the data supports any particular value.
 
-Common random numbers: every batch's random draws (gamma factors, rework counts, inter-arrival
-times) come from a stream keyed by the product, and failure times from a stream keyed by the
-machine, so the same seed reproduces the same demand and failures under any layout.
+Common random numbers: every random draw comes from a stream keyed by the product (arrivals,
+rework, per-batch sub-seed) or by the machine (failures), never by event order, so the same seed
+gives the same demand and failures under any layout.
 """
 
 from __future__ import annotations
@@ -40,10 +43,21 @@ MIN_PER_H = 60.0
 
 
 @dataclass(frozen=True)
+class SimOptions:
+    """Optional what-if switches. All defaults mean 'only what the data contains'."""
+
+    process_time_cv: float = 0.0  # gamma CV of process time; 0 = deterministic (data)
+    transport_speed_m_s: float | None = None  # None: moves take no time (no data on speed)
+    load_unload_min: float = 0.0  # used only with a transport speed
+    empty_return_factor: float = 0.0  # used only with a transport speed
+    max_rework_attempts: int | None = None  # None: unbounded geometric (needs rate < 1)
+
+
+@dataclass(frozen=True)
 class StepSpec:
     department_id: str
     setup_h: float
-    process_h: float  # mean per batch (process_time_min_per_unit * batch size)
+    process_h: float  # per batch (process_time_min_per_unit * batch size)
     rework_rate: float
 
 
@@ -72,8 +86,11 @@ class SimInputs:
     operator_capacity: dict[str, int]
     failures: tuple[FailureSpec, ...]
     transporters: int
-    distance_m: dict[tuple[str, str], float]  # department pair -> routed metres (both orders)
+    distance_m: dict[tuple[str, str], float]  # department pair -> routed metres
     move_cost_per_unit_m: dict[tuple[str, str, str], float]  # (product, from, to)
+    working_hours_per_day: float
+    horizon_h: float
+    options: SimOptions
 
 
 def build_sim_inputs(
@@ -81,10 +98,16 @@ def build_sim_inputs(
     layout_id: str,
     cfg: SimulationConfig,
     routing: RoutingNetwork | None = None,
+    options: SimOptions | None = None,
 ) -> SimInputs:
     """Translate the dataset and a layout into simulation inputs; fail loudly if inconsistent."""
+    opts = options or SimOptions()
     net = routing or RoutingNetwork(ds.plant, ds.slots)
     placed = layout_slots(ds, layout_id)
+    plant = ds.plant
+    hours_per_day = cfg.working_hours_per_day or plant.shifts_per_day * plant.shift_duration_h
+    horizon = cfg.horizon_h or plant.working_days_per_month * hours_per_day
+
     products: list[ProductSpec] = []
     for p in sorted(ds.products, key=lambda x: x.product_id):
         route = sorted(
@@ -93,6 +116,8 @@ def build_sim_inputs(
         )
         if not route:
             raise ValueError(f"product {p.product_id} has no routing")
+        if opts.max_rework_attempts is None and any(r.rework_rate >= 1.0 for r in route):
+            raise ValueError("rework_rate must be < 1 without a rework attempt cap")
         steps = tuple(
             StepSpec(
                 r.department_id,
@@ -102,7 +127,7 @@ def build_sim_inputs(
             )
             for r in route
         )
-        rate = p.demand_per_day / p.batch_size_units / cfg.working_hours_per_day
+        rate = p.demand_per_day / p.batch_size_units / hours_per_day
         products.append(ProductSpec(p.product_id, p.batch_size_units, rate, steps))
 
     machine_cap: dict[str, int] = {}
@@ -120,8 +145,8 @@ def build_sim_inputs(
             operator_cap[r.department_id] = operator_cap.get(r.department_id, 0) + r.capacity
         elif r.resource_type is ResourceType.TRANSPORTER:
             transporters += r.capacity
-    if transporters < 1:
-        raise ValueError("the dataset has no transporter")
+    if opts.transport_speed_m_s is not None and transporters < 1:
+        raise ValueError("a transport time model needs at least one transporter in the data")
 
     flow_cost = {(f.product_id, f.from_id, f.to_id): f.handling_cost_per_unit_m for f in ds.flows}
     dist: dict[tuple[str, str], float] = {}
@@ -145,10 +170,20 @@ def build_sim_inputs(
         transporters=transporters,
         distance_m=dist,
         move_cost_per_unit_m=flow_cost,
+        working_hours_per_day=hours_per_day,
+        horizon_h=horizon,
+        options=opts,
     )
 
 
-def offered_load(inputs: SimInputs, cfg: SimulationConfig) -> dict[str, float]:
+def expected_attempts(rework_rate: float, cap: int | None) -> float:
+    """Expected number of processing attempts per step (1 + expected rework repeats)."""
+    if cap is None:
+        return 1.0 / (1.0 - rework_rate)
+    return 1.0 + sum(rework_rate**k for k in range(1, cap + 1))
+
+
+def offered_load(inputs: SimInputs) -> dict[str, float]:
     """Expected machine utilization per department if all demand were served.
 
     Includes availability losses and rework. A value >= 1 means demand exceeds capacity: the
@@ -157,7 +192,7 @@ def offered_load(inputs: SimInputs, cfg: SimulationConfig) -> dict[str, float]:
     work_h: dict[str, float] = {}
     for p in inputs.products:
         for s in p.steps:
-            attempts = 1.0 + sum(s.rework_rate**k for k in range(1, cfg.max_rework_attempts + 1))
+            attempts = expected_attempts(s.rework_rate, inputs.options.max_rework_attempts)
             work_h[s.department_id] = work_h.get(s.department_id, 0.0) + p.arrival_rate_per_h * (
                 s.setup_h + s.process_h * attempts
             )
@@ -210,20 +245,33 @@ def stream(seed: int, name: str) -> np.random.Generator:
     return np.random.default_rng(np.random.SeedSequence([seed, zlib.crc32(name.encode())]))
 
 
+def _rework_count(u: float, rate: float, cap: int | None) -> int:
+    """Number of repeats with P(N >= k) = rate**k, from one uniform draw."""
+    if rate <= 0.0:
+        return 0
+    if rate >= 1.0:
+        return cap if cap is not None else 0
+    n = math.floor(math.log(1.0 - u) / math.log(rate))
+    return min(n, cap) if cap is not None else n
+
+
 def simulate_replication(
     inputs: SimInputs, cfg: SimulationConfig, seed: int, trace: bool = False
 ) -> ReplicationOutput:
     env = simpy.Environment()
-    horizon, warmup = cfg.horizon_h, cfg.warmup_h
+    horizon, warmup = inputs.horizon_h, cfg.warmup_h
+    opts = inputs.options
     if warmup >= horizon:
         raise ValueError("warmup_h must be smaller than horizon_h")
     window_h = horizon - warmup
+    hours_per_day = inputs.working_hours_per_day
 
     machines = {
         d: simpy.PriorityResource(env, capacity=c) for d, c in inputs.machine_capacity.items()
     }
     operators = {d: simpy.Resource(env, capacity=c) for d, c in inputs.operator_capacity.items()}
-    transport = simpy.Resource(env, capacity=inputs.transporters)
+    timed_transport = opts.transport_speed_m_s is not None
+    transport = simpy.Resource(env, capacity=max(inputs.transporters, 1))
 
     machine_busy = {d: _Window(warmup, horizon) for d in machines}
     operator_busy = {d: _Window(warmup, horizon) for d in operators}
@@ -234,7 +282,7 @@ def simulate_replication(
     max_in_use["transporter"] = 0
     capacities = {f"machine:{d}": c for d, c in inputs.machine_capacity.items()}
     capacities.update({f"operator:{d}": c for d, c in inputs.operator_capacity.items()})
-    capacities["transporter"] = inputs.transporters
+    capacities["transporter"] = max(inputs.transporters, 1)
 
     state = {"arrived": 0, "completed": 0, "wip_units": 0.0}
     wip_area = {"area": 0.0, "last_t": 0.0}
@@ -244,7 +292,7 @@ def simulate_replication(
     dept_wait: dict[str, list[float]] = {d: [] for d in machines}
     transport_wait: list[float] = []
     completed_units = {"units": 0.0}
-    dist_loaded = {"m": 0.0, "cost": 0.0}
+    moved = {"m": 0.0, "cost": 0.0}
     traces: list[BatchTrace] = []
 
     def wip_change(delta_units: float) -> None:
@@ -270,21 +318,25 @@ def simulate_replication(
 
     def move(product: ProductSpec, a: str, b: str) -> Generator[simpy.Event, None, None]:
         dist = inputs.distance_m[a, b]
-        travel_h = dist / cfg.transporter_speed_m_s / 3600.0
+        if env.now >= warmup:
+            moved["m"] += dist
+            moved["cost"] += (
+                product.batch_size * dist * inputs.move_cost_per_unit_m[product.product_id, a, b]
+            )
+        if not timed_transport:
+            return
+        assert opts.transport_speed_m_s is not None
+        travel_h = dist / opts.transport_speed_m_s / 3600.0
         requested = env.now
         req = transport.request()
         yield req
         max_in_use["transporter"] = max(max_in_use["transporter"], transport.count)
         transport_wait.append(env.now - requested)
         start = env.now
-        yield env.timeout(cfg.load_unload_min / MIN_PER_H + travel_h)
-        dist_loaded["m"] += dist
-        dist_loaded["cost"] += (
-            product.batch_size * dist * inputs.move_cost_per_unit_m[product.product_id, a, b]
-        )
+        yield env.timeout(opts.load_unload_min / MIN_PER_H + travel_h)
 
         def give_back() -> Generator[simpy.Event, None, None]:
-            yield env.timeout(travel_h * cfg.empty_return_factor)
+            yield env.timeout(travel_h * opts.empty_return_factor)
             transport_busy.add(start, env.now)
             transport.release(req)
 
@@ -293,11 +345,13 @@ def simulate_replication(
     def batch_process(
         bid: int,
         product: ProductSpec,
-        factors: np.ndarray,
-        reworks: np.ndarray,
+        reworks: list[int],
+        sub_seed: int,
         arrival: float,
     ) -> Generator[simpy.Event, None, None]:
         tr = BatchTrace(bid, product.product_id, arrival) if trace else None
+        sub = np.random.default_rng(sub_seed)
+        cv = opts.process_time_cv
         first_start: float | None = None
         waited = 0.0
         for idx, step in enumerate(product.steps):
@@ -320,9 +374,12 @@ def simulate_replication(
                 dept_wait[d].append(o_start - asked)
             if first_start is None:
                 first_start = o_start
-            attempts = 1 + int(reworks[idx])
-            duration = step.setup_h + step.process_h * float(factors[idx, :attempts].sum())
-            yield env.timeout(duration)
+            attempts = 1 + reworks[idx]
+            if cv > 0:
+                factor = float(sub.gamma(1.0 / cv**2, cv**2, size=attempts).sum())
+            else:
+                factor = float(attempts)
+            yield env.timeout(step.setup_h + step.process_h * factor)
             end = env.now
             machine_busy[d].add(m_start, end)
             if oreq is not None:
@@ -331,7 +388,6 @@ def simulate_replication(
             machines[d].release(mreq)
             if tr is not None:
                 tr.steps.append((d, o_start, end))
-        # completion
         state["completed"] += 1
         wip_change(-float(product.batch_size))
         if tr is not None:
@@ -345,25 +401,18 @@ def simulate_replication(
 
     def arrivals(product: ProductSpec) -> Generator[simpy.Event, None, None]:
         rng = stream(seed, f"arrivals:{product.product_id}")
-        k = cfg.max_rework_attempts
-        cv = cfg.process_time_cv
         n_steps = len(product.steps)
         while True:
             yield env.timeout(float(rng.exponential(1.0 / product.arrival_rate_per_h)))
-            if cv > 0:
-                factors = rng.gamma(1.0 / cv**2, cv**2, size=(n_steps, k + 1))
-            else:
-                factors = np.ones((n_steps, k + 1))
-            u = rng.random(size=(n_steps, max(k, 1)))
-            reworks = np.zeros(n_steps, dtype=int)
-            for i, step in enumerate(product.steps):
-                n = 0
-                while n < k and u[i, n] < step.rework_rate:
-                    n += 1
-                reworks[i] = n
+            u = rng.random(size=n_steps)
+            sub_seed = int(rng.integers(0, 2**62))
+            reworks = [
+                _rework_count(float(u[i]), s.rework_rate, opts.max_rework_attempts)
+                for i, s in enumerate(product.steps)
+            ]
             state["arrived"] += 1
             wip_change(float(product.batch_size))
-            env.process(batch_process(int(state["arrived"]), product, factors, reworks, env.now))
+            env.process(batch_process(int(state["arrived"]), product, reworks, sub_seed, env.now))
 
     for p in inputs.products:
         env.process(arrivals(p))
@@ -372,27 +421,31 @@ def simulate_replication(
     env.run(until=horizon)
     wip_change(0.0)  # close the integral at the horizon
 
-    days = window_h / cfg.working_hours_per_day
+    days = window_h / hours_per_day
+    nan = math.nan
     metrics: dict[str, float] = {
         "throughput_units_per_day": completed_units["units"] / days,
         "completed_batches_in_window": float(len(lead)),
         "wip_units_mean": wip_area["area"] / window_h,
         "batches_in_system_end": float(state["arrived"] - state["completed"]),
-        "loaded_distance_m_per_day": dist_loaded["m"] / (horizon / cfg.working_hours_per_day),
-        "handling_cost_per_day": dist_loaded["cost"] / (horizon / cfg.working_hours_per_day),
-        "transporter_utilization": transport_busy.total / (window_h * inputs.transporters),
-        "transport_wait_h_mean": float(np.mean(transport_wait)) if transport_wait else math.nan,
-        "lead_time_h_mean": float(np.mean(lead)) if lead else math.nan,
-        "cycle_time_h_mean": float(np.mean(cycle)) if cycle else math.nan,
-        "queue_time_h_mean": float(np.mean(queue_wait)) if queue_wait else math.nan,
+        "loaded_distance_m_per_day": moved["m"] / days,
+        "handling_cost_per_day": moved["cost"] / days,
+        "lead_time_h_mean": float(np.mean(lead)) if lead else nan,
+        "cycle_time_h_mean": float(np.mean(cycle)) if cycle else nan,
+        "queue_time_h_mean": float(np.mean(queue_wait)) if queue_wait else nan,
     }
+    if timed_transport:
+        metrics["transporter_utilization"] = transport_busy.total / (
+            window_h * max(inputs.transporters, 1)
+        )
+        metrics["transport_wait_h_mean"] = float(np.mean(transport_wait)) if transport_wait else nan
     for d, w in machine_busy.items():
         metrics[f"machine_utilization_{d}"] = w.total / (window_h * inputs.machine_capacity[d])
         metrics[f"machine_downtime_share_{d}"] = machine_down[d].total / (
             window_h * inputs.machine_capacity[d]
         )
     for d, waits in dept_wait.items():
-        metrics[f"queue_wait_h_mean_{d}"] = float(np.mean(waits)) if waits else math.nan
+        metrics[f"queue_wait_h_mean_{d}"] = float(np.mean(waits)) if waits else nan
     for d, w in operator_busy.items():
         metrics[f"operator_utilization_{d}"] = w.total / (window_h * inputs.operator_capacity[d])
 

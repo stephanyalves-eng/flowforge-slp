@@ -7,7 +7,8 @@ largest objective decrease:
 * relocate one department to an empty slot (an extension needed because spare slots exist).
 
 A move is accepted only if it keeps every hard constraint and strictly lowers the objective.
-The search stops at a local optimum (no improving move) or at ``max_iterations``.
+The search stops at a local optimum (no improving move). It always terminates because every
+accepted move strictly lowers the objective over a finite set; ``max_iterations`` is optional.
 The procedure is deterministic (no randomness, so no seed): ties are broken by the canonical
 key (fewer relocations, then lexicographic slot tuple) and then by move order.
 
@@ -42,7 +43,7 @@ class CraftResult:
 
 
 def run_craft(
-    model: CostModel, start: Assignment | None = None, max_iterations: int = 100
+    model: CostModel, start: Assignment | None = None, max_iterations: int | None = None
 ) -> CraftResult:
     current = start if start is not None else model.baseline
     cur_eval = model.evaluate(current)
@@ -52,7 +53,9 @@ def run_craft(
     history: list[CraftStep] = []
     evaluations = 1
     stop = "max_iterations"
-    for it in range(1, max_iterations + 1):
+    it = 0
+    while max_iterations is None or it < max_iterations:
+        it += 1
         best: tuple[float, tuple[int, Assignment], str, Assignment] | None = None
         used = set(current)
         candidates: list[tuple[str, Assignment]] = []

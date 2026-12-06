@@ -1,49 +1,54 @@
 # Bottleneck and S4 (demand sensitivity) report: FF-SLP-002
 
-> **SYNTHETIC data.** Variability, transport and calendar parameters are unvalidated placeholders; added machines are HYPOTHETICAL what-if copies (resource ids `WHATIF-*`), not data. Source: `scripts/run_bottleneck_s4.py` (30 replications, common random numbers, 95% t-intervals, run on 2026-12-06). Full tables: `data/processed/bottleneck_s4/report.md`.
+> **SYNTHETIC (fictitious) data**, dataset information only (`docs/parameter-audit.md`). Added machines are HYPOTHETICAL copies of existing ones (ids `WHATIF-*`). 30 replications, common random numbers, 95% t-intervals, `scripts/run_bottleneck_s4.py`.
 
 ## A. Where is the bottleneck?
-Base calendar (2 x 8 h), as-is data, S0 layout:
+As-is data (16 working h/day, 320 h):
 
 | Dept | Offered load | Simulated utilization | Mean queue wait per step |
 |---|---:|---:|---:|
-| D05 | 1.28 | 0.954 | **36.2 h** |
-| D06 | 1.11 | 0.944 | **6.6 h** |
-| D04 | 0.65 | 0.641 | 0.47 h |
-| all others | 0.24 to 0.52 | 0.20 to 0.52 | <= 0.26 h |
+| D05 | 1.28 | 0.953 | **34.2 h** |
+| D06 | 1.11 | 0.938 | **5.9 h** |
+| D04 | 0.65 | 0.634 | 0.46 h |
+| all others | 0.24 to 0.52 | 0.19 to 0.51 | <= 0.22 h |
 
-**D05 is the bottleneck, D06 the second.** Almost all of the waiting happens in front of these two. Simulated utilization stays below 1 because of downtime and because demand is not fully served (about 848 of 1001 units/day).
+**D05 is the bottleneck, D06 the second.** Nearly all waiting happens in front of them.
 
-### What if capacity matched demand? (hypothetical +1 machine at D05, +2 at D06; offered load 0.64 and 0.74)
+### Capacity ladder (no utilization target; stability condition only)
+One machine is added at a time to the most loaded department until every offered load is below 1 (the condition for a queue not to grow without bound):
 
-| Metric (base calendar) | As-is S0 | With extra machines S0 |
-|---|---:|---:|
-| Throughput, units/day | 847.8 [840, 855] | 988.9 [975, 1003] |
-| Lead time, h | 28.7 | 7.5 |
-| Queue time, h | 22.6 | 1.3 |
-| Batches still in system at end | 97 | 14 |
+| Step | Added | Max offered load | Throughput un/day | Lead time h | Queue time h | Batches left |
+|---:|---|---:|---|---|---|---|
+| 0 | none | 1.28 | 842.7 [835.7, 849.6] | 26.9 | 21.0 | 89 |
+| 1 | D05 | 1.11 | 874.1 [869.8, 878.3] | 23.2 | 17.3 | 72 |
+| 2 | D06 | 0.88 | 968.0 [951.9, 983.8] | 8.5 [8.1, 8.8] | 2.5 | 16 |
 
-With the bottleneck relieved the layout effect is still small: S2 vs S0 changes throughput by +0.17 units/day (CI [-0.03, 0.37], includes 0) and lead time by -0.020 h (about 1.2 min of 7.5 h; CI excludes 0). It still cuts loaded distance by about 33% (6520 to 4396 m/day) and handling cost by about 32% (709 to 479 per day). So relieving D05/D06 is worth far more than the layout for flow metrics, and the layout gain is almost entirely a handling-cost gain. This conclusion rests on placeholder times and on what-if capacity; it is not a recommendation to buy machines.
+Two hypothetical machines (one at D05, one at D06) are the minimum that makes the plant stable. Throughput then reaches 97% of demand and lead time falls from 26.9 h to 8.5 h. Layout S2 vs S0 at step 2: throughput, lead time and queue time identical (0 difference); handling cost per day lower by 331.8 [326.1, 337.4] (S0 694.1, S2 362.3). Handling cost rises with capacity because more batches reach the later departments.
 
-## B. S4: demand sensitivity (Phase 3 objective, weights as before)
-Demand and flows are scaled together; the optimization is re-run for each factor and the nominal S2 layout (relocate D05, D08, D09) is cross-evaluated.
+## B. S4: demand sensitivity (scenarios declared in the data)
+The only demand uncertainty in the data is each family's `demand_per_day_range`. S4 uses exactly those bounds: all products low, all high, and one family at a bound with the rest nominal.
 
-| Demand factor | Re-optimized layout | Regret of nominal S2 (Z) |
-|---:|---|---:|
-| 0.5 | baseline (no moves) | 0.285 |
-| 0.6 | baseline (no moves) | 0.114 |
-| 0.7 to 1.5 | relocate D05, D08, D09 (= nominal S2) | 0 |
+| Scenario | Total demand un/day | Baseline cost/day | Re-optimized cost/day | Regret of nominal S2 | Same layout as S2 |
+|---|---:|---:|---:|---:|---|
+| ALL_LOW | 800 | 544.3 | 282.4 | 0.00 | yes |
+| ALL_HIGH | 1240 | 854.1 | 443.7 | 0.00 | yes |
+| FAM-CONTROL low / high | 893 / 1013 | 606.2 / 719.0 | 313.9 / 374.1 | 0.00 | yes |
+| FAM-HOUSING low / high | 953 / 1073 | 670.3 / 764.2 | 348.2 / 398.9 | 0.00 | yes |
+| FAM-SENSOR low / high | 956 / 1156 | 683.5 / 786.5 | 356.5 / 406.9 | 0.00 | yes |
 
-- Under the placeholder weights, the S2 layout is optimal for every demand from **x0.7 to x1.5** (the largest range tested). Below about x0.65 the relocation cost is not repaid within the 240-day horizon and the baseline wins. The exact threshold lies between 0.6 and 0.7 and depends on the placeholder relocation cost and horizon.
-- Re-optimizing never changed the layout inside that range, so the S2 conclusion is robust to +/-30% demand in this model but not to changes in the relocation cost, horizon or weights (see the Phase 3 weight sensitivity).
-- Z is normalized per factor, so it is not comparable across factors; handling cost per day is (baseline 566 / 708 / 849 per day at x0.8 / 1 / 1.2; S2 381 / 476 / 571).
+The S2 layout is the optimum in all eight scenarios, so it is robust across the demand uncertainty the data declares. (Because cost is linear in flow, a uniform demand change never changes the optimum; the per-family scenarios test the non-uniform case and also did not.)
 
-### Simulated effect of demand (S0, S2, and the re-optimized layout S4R, which equals S2 here)
-Base calendar (2 x 8 h): throughput saturates near 860 units/day for demand x1.1 and x1.2 (D05 is the limit), while lead time grows from 14.0 h (x0.8) to 28.7 h (x1) and 45.2 h (x1.2) and the backlog from 28 to 97 to 205 batches. At x0.8 the maximum offered load is still 1.03.
+Simulated at as-is capacity (S0, 95% CI):
 
-3-shift calendar: demand x0.8 and x1 are served (throughput 802 and 994 units/day, lead time 7.5 h and 9.4 h); x1.2 reaches offered load 1.03, throughput 1151 units/day and lead time 16.2 h with a growing backlog.
+| Scenario | Max offered load | Throughput un/day | Lead time h | Batches left |
+|---|---:|---|---|---|
+| ALL_LOW | 0.995 | 754.7 [743.8, 765.6] | 13.4 | 23 |
+| ALL_HIGH | 1.55 | 862.2 [858.2, 866.2] | 46.2 | 210 |
+| FAM-CONTROL_HIGH | 1.30 | 845.6 [839.4, 851.8] | 27.8 | 95 |
+| FAM-HOUSING_HIGH | 1.34 | 861.6 [857.1, 866.2] | 32.3 | 119 |
+| FAM-SENSOR_HIGH | 1.47 | 856.7 [852.3, 861.1] | 40.1 | 167 |
 
-In every demand case the paired differences between layouts stay as in Phase 4: distance and handling cost fall by about 30%; throughput does not change; lead time changes by 0.02 h.
+Even the lowest declared demand leaves D05 at 0.995, the edge of stability, and every other scenario is above 1, so the current capacity is at or beyond its limit across the whole declared demand range. Throughput saturates at roughly 860 units/day, which is the D05 capacity.
 
 ## Not covered
-Validation against real data; sensitivity of the layout to changes in weights, relocation cost or horizon at the same time as demand; non-uniform demand shifts (for example one product family only); demand variability within a replication.
+Cost variation (`handling_cost_per_unit_m_range` is also declared in the data and could be a further scenario set), time effects of layout (no transport speed in the data), validation against real data.

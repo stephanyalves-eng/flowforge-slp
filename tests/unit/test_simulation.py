@@ -25,6 +25,9 @@ from flowforge.simulation.experiment import (
     scenario_seed,
 )
 from flowforge.simulation.model import (
+    SimInputs,
+    SimOptions,
+    _rework_count,
     build_sim_inputs,
     offered_load,
     simulate_replication,
@@ -41,14 +44,28 @@ def cfg(**kw: object) -> SimulationConfig:
         "warmup_h": 0.0,
         "horizon_h": 320.0,
         "working_hours_per_day": 16.0,
-        "process_time_cv": 0.0,
-        "transporter_speed_m_s": 1.0,
-        "load_unload_min": 1.0,
-        "empty_return_factor": 1.0,
-        "max_rework_attempts": 3,
     }
     base.update(kw)
     return SimulationConfig.model_validate(base)
+
+
+def inputs(
+    ds: FlowForgeDataset,
+    layout: str,
+    c: SimulationConfig,
+    cv: float = 0.0,
+    transport: bool = False,
+    cap: int | None = None,
+) -> SimInputs:
+    """Sim inputs; ``transport`` adds a unit-speed transport time model (mechanics tests)."""
+    opts = SimOptions(
+        process_time_cv=cv,
+        transport_speed_m_s=1.0 if transport else None,
+        load_unload_min=1.0 if transport else 0.0,
+        empty_return_factor=1.0 if transport else 0.0,
+        max_rework_attempts=cap,
+    )
+    return build_sim_inputs(ds, layout, c, options=opts)
 
 
 def with_resources(
@@ -89,7 +106,7 @@ def single_product(ds: FlowForgeDataset, demand: float, batch: int = 10) -> Flow
 def test_isolated_batch_lead_time_is_hand_calculated(tiny_dataset: FlowForgeDataset) -> None:
     ds = with_resources(single_product(tiny_dataset, demand=10.0))  # 1 batch / 16 h
     c = cfg()
-    out = simulate_replication(build_sim_inputs(ds, "L-S0", c), c, seed=3, trace=True)
+    out = simulate_replication(inputs(ds, "L-S0", c, transport=True), c, seed=3, trace=True)
     assert out.traces
     # 3 steps x 10 units x 1 min; routed 10 m (D01-D02) + 12 m (D02-D03) at 1 m/s; 2 moves x 1 min
     expected_h = 3 * 10 / 60 + 2 * 1 / 60 + (10 + 12) / 3600
@@ -105,8 +122,8 @@ def test_rework_repeats_process_time(tiny_dataset: FlowForgeDataset) -> None:
         for r in ds.routing
     )
     ds = ds.model_copy(update={"routing": redo})
-    c = cfg(max_rework_attempts=2)
-    out = simulate_replication(build_sim_inputs(ds, "L-S0", c), c, seed=3, trace=True)
+    c = cfg()
+    out = simulate_replication(inputs(ds, "L-S0", c, cap=2), c, seed=3, trace=True)
     assert out.traces
     t = out.traces[0]
     by_dept = {d: e - s for d, s, e in t.steps}
@@ -122,8 +139,8 @@ def test_mm1_queue_matches_theory(tiny_dataset: FlowForgeDataset) -> None:
         r.model_copy(update={"process_time_min_per_unit": 30.0}) for r in one
     )  # mean service 0.5 h, mu = 2
     ds = ds.model_copy(update={"routing": one, "flows": ()})
-    c = cfg(process_time_cv=1.0, horizon_h=12_000.0, warmup_h=500.0)
-    out = simulate_replication(build_sim_inputs(ds, "L-S0", c), c, seed=11)
+    c = cfg(horizon_h=12_000.0, warmup_h=500.0)
+    out = simulate_replication(inputs(ds, "L-S0", c, cv=1.0), c, seed=11)
     assert out.metrics["lead_time_h_mean"] == pytest.approx(1.0, rel=0.06)
     assert out.metrics["machine_utilization_D01"] == pytest.approx(0.5, rel=0.04)
     # Little's law: L = lambda * W (batch size 1, so units = batches)
@@ -135,14 +152,14 @@ def test_mm1_queue_matches_theory(tiny_dataset: FlowForgeDataset) -> None:
 def test_machine_availability_matches_mtbf_mttr(tiny_dataset: FlowForgeDataset) -> None:
     ds = with_resources(single_product(tiny_dataset, demand=1.0), mtbf={"D01": (10.0, 2.0)})
     c = cfg(horizon_h=30_000.0)
-    out = simulate_replication(build_sim_inputs(ds, "L-S0", c), c, seed=5)
+    out = simulate_replication(inputs(ds, "L-S0", c), c, seed=5)
     assert out.metrics["machine_downtime_share_D01"] == pytest.approx(2 / 12, rel=0.06)
 
 
 def test_offered_load_hand_calculated(tiny_dataset: FlowForgeDataset) -> None:
     ds = with_resources(tiny_dataset)
     c = cfg()
-    load = offered_load(build_sim_inputs(ds, "L-S0", c), c)
+    load = offered_load(inputs(ds, "L-S0", c))
     # D01: P1 0.625 batch/h * (10/60 h) + P2 0.25 batch/h * (10/60 h)
     assert load["D01"] == pytest.approx(0.875 * 10 / 60)
     assert load["D02"] == pytest.approx(0.625 * 10 / 60)
@@ -151,15 +168,15 @@ def test_offered_load_hand_calculated(tiny_dataset: FlowForgeDataset) -> None:
 def test_offered_load_includes_availability_and_rework(tiny_dataset: FlowForgeDataset) -> None:
     ds = with_resources(single_product(tiny_dataset, 160.0), mtbf={"D01": (8.0, 2.0)})
     c = cfg()
-    base = offered_load(build_sim_inputs(ds, "L-S0", c), c)["D01"]
+    base = offered_load(inputs(ds, "L-S0", c))["D01"]
     assert base == pytest.approx(1.0 * (10 / 60) / 0.8)  # 1 batch/h, availability 0.8
 
 
 # ---------------------------------------------------------------- invariants and traces
 def test_traces_respect_routing_order_and_time(tiny_dataset: FlowForgeDataset) -> None:
     ds = with_resources(tiny_dataset)
-    c = cfg(process_time_cv=0.3)
-    out = simulate_replication(build_sim_inputs(ds, "L-S0", c), c, seed=9, trace=True)
+    c = cfg()
+    out = simulate_replication(inputs(ds, "L-S0", c, cv=0.3, transport=True), c, seed=9, trace=True)
     assert out.traces
     seq = {
         p.product_id: [
@@ -184,8 +201,8 @@ def test_traces_respect_routing_order_and_time(tiny_dataset: FlowForgeDataset) -
 
 def test_determinism_and_seed_sensitivity(tiny_dataset: FlowForgeDataset) -> None:
     ds = with_resources(tiny_dataset, mtbf={"D02": (20.0, 1.0)})
-    c = cfg(process_time_cv=0.3)
-    inp = build_sim_inputs(ds, "L-S0", c)
+    c = cfg()
+    inp = inputs(ds, "L-S0", c, cv=0.3)
     a = simulate_replication(inp, c, seed=21).metrics
     b = simulate_replication(inp, c, seed=21).metrics
     d = simulate_replication(inp, c, seed=22).metrics
@@ -202,9 +219,9 @@ def test_common_random_numbers_share_demand_across_layouts(
         for d, s in (("D01", "SL01"), ("D02", "SL03"), ("D03", "SL02"))
     )
     ds = ds.model_copy(update={"layouts": ds.layouts + alt})
-    c = cfg(process_time_cv=0.3, horizon_h=3200.0)
-    a = simulate_replication(build_sim_inputs(ds, "L-S0", c), c, seed=4)
-    b = simulate_replication(build_sim_inputs(ds, "L-X", c), c, seed=4)
+    c = cfg(horizon_h=3200.0)
+    a = simulate_replication(inputs(ds, "L-S0", c, cv=0.3), c, seed=4)
+    b = simulate_replication(inputs(ds, "L-X", c, cv=0.3), c, seed=4)
     assert a.arrived_batches == b.arrived_batches  # same demand under both layouts
     # per batch loaded metres: L-S0 22 (P1) / 2 (P2); L-X 14 (P1) / 10 (P2)
     assert a.metrics["loaded_distance_m_per_day"] != b.metrics["loaded_distance_m_per_day"]
@@ -220,14 +237,20 @@ def test_stream_is_named_and_stable() -> None:
 def test_warmup_must_be_below_horizon(tiny_dataset: FlowForgeDataset) -> None:
     c = cfg(warmup_h=400.0)
     with pytest.raises(ValueError, match="warmup"):
-        simulate_replication(build_sim_inputs(with_resources(tiny_dataset), "L-S0", c), c, 1)
+        simulate_replication(inputs(with_resources(tiny_dataset), "L-S0", c), c, 1)
 
 
 def test_build_inputs_fails_loudly(tiny_dataset: FlowForgeDataset) -> None:
     c = cfg()
-    with pytest.raises(ValueError, match="transporter"):
+    with pytest.raises(ValueError, match="without machines"):
         build_sim_inputs(tiny_dataset, "L-S0", c)  # no resources at all
     ds = with_resources(tiny_dataset)
+    machines_only = ds.model_copy(
+        update={"resources": tuple(r for r in ds.resources if r.resource_id != "T1")}
+    )
+    with pytest.raises(ValueError, match="transporter"):
+        inputs(machines_only, "L-S0", c, transport=True)
+    inputs(machines_only, "L-S0", c)  # without a transport time model no transporter is needed
     broken = ds.model_copy(update={"flows": ds.flows[:1]})
     with pytest.raises(ValueError, match="no flow record"):
         build_sim_inputs(broken, "L-S0", c)
@@ -284,7 +307,7 @@ def test_seeds_are_unique_reproducible_and_crn_aware() -> None:
 
 def test_config_file_loads() -> None:
     c = load_simulation_config(ROOT / "configs" / "simulation.yaml")
-    assert c.replications == 30 and c.working_hours_per_day == 16.0
+    assert c.replications == 30 and c.horizon_h is None and c.working_hours_per_day is None
 
 
 def test_run_experiment_on_tiny(tiny_dataset: FlowForgeDataset) -> None:
@@ -294,14 +317,18 @@ def test_run_experiment_on_tiny(tiny_dataset: FlowForgeDataset) -> None:
         for d, s in (("D01", "SL01"), ("D02", "SL03"), ("D03", "SL02"))
     )
     ds = ds.model_copy(update={"layouts": ds.layouts + alt})
-    c = cfg(replications=4, horizon_h=160.0, process_time_cv=0.2)
-    out = run_experiment(ds, {"S0": "L-S0", "SX": "L-X"}, c, "S0")
+    c = cfg(replications=4, horizon_h=160.0)
+    out = run_experiment(
+        ds, {"S0": "L-S0", "SX": "L-X"}, c, "S0", options=SimOptions(process_time_cv=0.2)
+    )
     assert len(out.replications) == 8
     assert set(out.replications["scenario_id"]) == {"S0", "SX"}
     assert (out.paired["scenario_id"] == "SX").all()
     assert out.experiments[0].seed_set == out.experiments[1].seed_set  # CRN
     assert {r.experiment_id for r in out.results} <= {e.experiment_id for e in out.experiments}
-    again = run_experiment(ds, {"S0": "L-S0", "SX": "L-X"}, c, "S0")
+    again = run_experiment(
+        ds, {"S0": "L-S0", "SX": "L-X"}, c, "S0", options=SimOptions(process_time_cv=0.2)
+    )
     pd.testing.assert_frame_equal(out.replications, again.replications)
     with pytest.raises(ValueError, match="reference"):
         run_experiment(ds, {"S0": "L-S0"}, c, "S9")
@@ -316,7 +343,8 @@ def test_run_experiment_on_tiny(tiny_dataset: FlowForgeDataset) -> None:
 
 def test_dataset_scale_run_conserves_entities(dataset_expanded: FlowForgeDataset) -> None:
     c = load_simulation_config(ROOT / "configs" / "simulation.yaml")
-    out = simulate_replication(build_sim_inputs(dataset_expanded, "L-S0", c), c, 17, trace=True)
+    inp = build_sim_inputs(dataset_expanded, "L-S0", c)
+    out = simulate_replication(inp, c, 17, trace=True)
     assert out.arrived_batches == out.completed_batches + out.in_system_end
     assert out.traces is not None and len(out.traces) == out.completed_batches
     assert np.isfinite(out.metrics["throughput_units_per_day"])
@@ -333,12 +361,83 @@ def test_run_simulation_script(tmp_path: Path) -> None:
     spec.loader.exec_module(mod)
     assert mod.main(["--out", str(tmp_path), "--replications", "2"]) == 0
     for name in (
-        "replications_base.csv",
-        "summary_base.csv",
-        "paired_three_shift.csv",
+        "replications.csv",
+        "summary.csv",
+        "paired.csv",
         "experiments.json",
         "report.md",
     ):
         assert (tmp_path / name).stat().st_size > 0
     text = (tmp_path / "report.md").read_text(encoding="utf-8")
-    assert "SYNTHETIC" in text and "Overloaded departments" in text
+    assert "SYNTHETIC" in text and "Overloaded departments" in text and "plant data" in text
+
+
+def test_calendar_and_horizon_come_from_plant_data(tiny_dataset: FlowForgeDataset) -> None:
+    ds = with_resources(tiny_dataset)  # tiny plant: 1 shift x 8 h, 20 working days
+    c = SimulationConfig(base_seed=1, replications=1, warmup_h=0.0)
+    inp = build_sim_inputs(ds, "L-S0", c)
+    assert inp.working_hours_per_day == 8.0 and inp.horizon_h == 160.0
+    p1 = next(p for p in inp.products if p.product_id == "P1")
+    assert p1.arrival_rate_per_h == pytest.approx(100 / 10 / 8.0)
+    override = build_sim_inputs(
+        ds, "L-S0", SimulationConfig(base_seed=1, replications=1, warmup_h=0.0, horizon_h=50.0)
+    )
+    assert override.horizon_h == 50.0
+
+
+def test_default_model_has_no_transport_time(tiny_dataset: FlowForgeDataset) -> None:
+    ds = with_resources(single_product(tiny_dataset, demand=10.0))
+    c = cfg()
+    out = simulate_replication(inputs(ds, "L-S0", c), c, seed=3, trace=True)
+    assert out.traces
+    leads = [t.completion_h - t.arrival_h for t in out.traces if t.completion_h is not None]
+    assert min(leads) == pytest.approx(3 * 10 / 60, abs=1e-9)  # processing only, no moves
+    assert "transporter_utilization" not in out.metrics
+    assert out.metrics["loaded_distance_m_per_day"] > 0  # distance is still recorded
+    assert out.metrics["handling_cost_per_day"] > 0
+
+
+def test_handling_cost_per_day_hand_calculated(tiny_dataset: FlowForgeDataset) -> None:
+    """Every completed batch pays batch x distance x cost: 10 x (10 + 12) x 0.5 = 110 per batch."""
+    ds = with_resources(single_product(tiny_dataset, demand=10.0))
+    c = cfg()
+    out = simulate_replication(inputs(ds, "L-S0", c), c, seed=3, trace=True)
+    assert out.traces
+    done = len(out.traces)
+    days = 320.0 / 16.0
+    assert out.metrics["handling_cost_per_day"] >= done * 110.0 / days - 1e-9
+    assert out.metrics["loaded_distance_m_per_day"] >= done * 22.0 / days - 1e-9
+
+
+def test_rework_count_distribution() -> None:
+    n = 100_000
+    us = [(i + 0.5) / n for i in range(n)]
+    counts = [_rework_count(u, 0.3, None) for u in us]
+    assert sum(c >= 1 for c in counts) / n == pytest.approx(0.3, abs=1e-3)
+    assert sum(c >= 2 for c in counts) / n == pytest.approx(0.09, abs=1e-3)
+    assert _rework_count(0.99, 0.0, None) == 0
+    assert _rework_count(0.5, 1.0, 4) == 4
+    assert max(_rework_count(u, 0.9, 2) for u in us) == 2
+
+
+def test_offered_load_counts_unbounded_rework(tiny_dataset: FlowForgeDataset) -> None:
+    ds = with_resources(single_product(tiny_dataset, 160.0))
+    redo = tuple(
+        r.model_copy(update={"rework_rate": 0.5}) if r.department_id == "D01" else r
+        for r in ds.routing
+    )
+    ds = ds.model_copy(update={"routing": redo})
+    c = cfg()
+    load = offered_load(inputs(ds, "L-S0", c))
+    assert load["D01"] == pytest.approx((1 / 6) * 2.0)  # geometric attempts: 1 / (1 - 0.5)
+    assert load["D02"] == pytest.approx(1 / 6)
+    with pytest.raises(ValueError, match="rework_rate"):
+        build_sim_inputs(
+            ds.model_copy(
+                update={
+                    "routing": tuple(r.model_copy(update={"rework_rate": 1.0}) for r in ds.routing)
+                }
+            ),
+            "L-S0",
+            c,
+        )

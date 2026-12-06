@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from flowforge.core.config import OptimizationConfig, SlpConfig, load_optimization_config
+from flowforge.core.config import OptimizationConfig, load_optimization_config
 from flowforge.core.schemas import FlowForgeDataset
 from flowforge.optimization.scenario_manager import ScenarioSet, run_scenarios
 
@@ -17,14 +17,14 @@ def opt() -> OptimizationConfig:
 
 
 @pytest.fixture(scope="module")
-def sset(
-    dataset_expanded: FlowForgeDataset, opt: OptimizationConfig, slp_config: SlpConfig
-) -> ScenarioSet:
-    return run_scenarios(dataset_expanded, opt, slp_config)
+def sset(dataset_expanded: FlowForgeDataset, opt: OptimizationConfig) -> ScenarioSet:
+    return run_scenarios(dataset_expanded, opt)
 
 
-def test_four_scenarios_all_feasible(sset: ScenarioSet) -> None:
-    assert [r.scenario_id for r in sset.results] == ["S0", "S1", "S2", "S3"]
+def test_scenarios_present_and_feasible(sset: ScenarioSet) -> None:
+    ids = [r.scenario_id for r in sset.results]
+    assert ids[:3] == ["S0", "S1", "S2"]
+    assert all(i.startswith("S3-K") for i in ids[3:]) and len(ids) > 3
     for r in sset.results:
         assert r.feasible, (r.scenario_id, r.breakdown.violations, r.geometry_issues)
 
@@ -32,8 +32,8 @@ def test_four_scenarios_all_feasible(sset: ScenarioSet) -> None:
 def test_optimality_claims_are_honest(sset: ScenarioSet) -> None:
     assert sset.get("S0").solver.optimality_claim == "not_applicable"
     assert sset.get("S1").solver.optimality_claim == "local_optimum_only"
-    for sid in ("S2", "S3"):
-        s = sset.get(sid).solver
+    for r in sset.results[2:]:
+        s = r.solver
         assert s.status == "OPTIMAL"
         assert s.optimality_claim == "proven_optimal_scaled_model"
         assert s.verified_by_enumeration is True
@@ -41,29 +41,44 @@ def test_optimality_claims_are_honest(sset: ScenarioSet) -> None:
 
 
 def test_regression_pins_ff_slp_002(sset: ScenarioSet) -> None:
-    s0, s1, s2, s3 = (sset.get(s) for s in ("S0", "S1", "S2", "S3"))
-    assert s0.breakdown.z_total == pytest.approx(1.4560, abs=5e-4)
-    assert s1.assignment == s0.assignment  # CRAFT is stuck at the baseline (documented finding)
-    assert s2.breakdown.z_total == pytest.approx(1.2288, abs=5e-4)
-    assert s2.breakdown.relocated_departments == ("D05", "D08", "D09")
-    assert s3.breakdown.z_total == pytest.approx(1.5195, abs=5e-4)
-    assert s3.breakdown.relocated_departments == ("D05", "D09")
-    assert s2.breakdown.z_total <= s0.breakdown.z_total
-    assert s2.breakdown.z_total <= s3.breakdown.z_total
+    s0, s1, s2 = (sset.get(s) for s in ("S0", "S1", "S2"))
+    assert s0.breakdown.z_total == pytest.approx(1.0)
+    assert s0.breakdown.handling_cost_per_day == pytest.approx(707.81, abs=0.01)
+    assert s2.breakdown.handling_cost_per_day == pytest.approx(368.09, abs=0.01)
+    assert s2.breakdown.relocated_departments == ("D02", "D03", "D05", "D06", "D07", "D08", "D09")
+    assert s1.breakdown.handling_cost_per_day == pytest.approx(566.76, abs=0.01)
+    assert s1.solver.status == "LOCAL_OPTIMUM"
+    assert s2.breakdown.z_total <= s1.breakdown.z_total <= s0.breakdown.z_total
 
 
-def test_s3_is_a_real_alternative(sset: ScenarioSet, opt: OptimizationConfig) -> None:
-    moved = sset.get("S3").breakdown.relocated_departments
-    assert 1 <= len(moved) <= opt.low_disruption_max_relocations
+def test_frontier_is_monotone_and_bounded_by_budget(sset: ScenarioSet) -> None:
+    frontier = [sset.get("S0"), *sset.results[3:], sset.get("S2")]
+    frontier.sort(key=lambda r: len(r.breakdown.relocated_departments))
+    costs = [r.breakdown.handling_cost_per_day for r in frontier]
+    moves = [len(r.breakdown.relocated_departments) for r in frontier]
+    assert costs == sorted(costs, reverse=True)  # more relocations never cost more
+    assert len(set(moves)) == len(moves)  # one layout per number of moves (no duplicates)
+    for r in sset.results[3:]:
+        budget = int(r.scenario_id.removeprefix("S3-K"))
+        assert len(r.breakdown.relocated_departments) <= budget
+    assert len({r.assignment for r in sset.results}) >= len(sset.results) - 1  # S1 may repeat none
+
+
+def test_relocated_area_comes_from_departments(
+    sset: ScenarioSet, dataset_expanded: FlowForgeDataset
+) -> None:
+    area = {d.department_id: d.area_m2 for d in dataset_expanded.departments}
+    for r in sset.results:
+        assert r.relocated_area_m2 == pytest.approx(
+            sum(area[d] for d in r.breakdown.relocated_departments)
+        )
+    assert sset.get("S0").relocated_area_m2 == 0.0
 
 
 def test_experiment_records_reproducible(
-    dataset_expanded: FlowForgeDataset,
-    opt: OptimizationConfig,
-    slp_config: SlpConfig,
-    sset: ScenarioSet,
+    dataset_expanded: FlowForgeDataset, opt: OptimizationConfig, sset: ScenarioSet
 ) -> None:
-    again = run_scenarios(dataset_expanded, opt, slp_config)
+    again = run_scenarios(dataset_expanded, opt)
     for a, b in zip(sset.results, again.results, strict=True):
         assert a.assignment == b.assignment
         assert a.experiment.config_hash == b.experiment.config_hash
@@ -76,17 +91,21 @@ def test_dataset_with_layouts_has_no_duplicates(
 ) -> None:
     ds = sset.dataset_with_layouts(dataset_expanded)
     ids = {a.layout_id for a in ds.layouts}
-    assert {"L-S0", "L-S1", "L-S2", "L-S3"} <= ids
+    assert {f"L-{r.scenario_id}" for r in sset.results} <= ids
     keys = [(a.layout_id, a.department_id) for a in ds.layouts]
     assert len(keys) == len(set(keys))
 
 
 def test_input_dataset_not_modified(
-    dataset_expanded: FlowForgeDataset, opt: OptimizationConfig, slp_config: SlpConfig
+    dataset_expanded: FlowForgeDataset, opt: OptimizationConfig
 ) -> None:
     before = dataset_expanded.model_dump_json()
-    run_scenarios(dataset_expanded, opt, slp_config, verify=False)
+    run_scenarios(dataset_expanded, opt, verify=False)
     assert dataset_expanded.model_dump_json() == before
+
+
+def test_config_has_no_modelling_weights(opt: OptimizationConfig) -> None:
+    assert set(opt.model_dump()) == {"random_seed", "solver_time_limit_s", "cost_scale"}
 
 
 def test_run_optimization_script(tmp_path: Path) -> None:
@@ -99,12 +118,7 @@ def test_run_optimization_script(tmp_path: Path) -> None:
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     assert mod.main(["--out", str(tmp_path)]) == 0
-    for name in (
-        "scenarios.csv",
-        "layouts.csv",
-        "experiments.json",
-        "sensitivity.csv",
-        "report.md",
-    ):
+    for name in ("scenarios.csv", "layouts.csv", "experiments.json", "rel_diagnostic.csv"):
         assert (tmp_path / name).stat().st_size > 0
-    assert "synthetic" in (tmp_path / "report.md").read_text(encoding="utf-8").lower()
+    text = (tmp_path / "report.md").read_text(encoding="utf-8")
+    assert "fictitious" in text and "no weights" in text

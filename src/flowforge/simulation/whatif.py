@@ -1,19 +1,26 @@
-"""Hypothetical capacity changes for bottleneck studies.
+"""Hypothetical capacity changes for bottleneck studies, derived from the data only.
 
-These helpers return modified COPIES of a dataset; the generated synthetic data is never
-changed. Every added resource gets an id with the ``WHATIF-`` prefix so it cannot be mistaken for
-data, and results obtained with it must be reported as what-if scenarios.
+These helpers return modified COPIES of a dataset; the generated synthetic data is never changed.
+Every added resource gets an id with the ``WHATIF-`` prefix so it cannot be mistaken for data, and
+results obtained with it must be reported as what-if scenarios.
+
+No utilization target is assumed. The capacity ladder adds one machine at a time to the
+department with the highest offered load, and stops at the first configuration in which every
+department's offered load is below 1, the mathematical condition for a queue not to grow without
+bound. Each step is reported, so the reader sees the whole path.
 """
 
 from __future__ import annotations
 
-import math
+from dataclasses import dataclass
 
 from flowforge.core.config import SimulationConfig
 from flowforge.core.schemas import FlowForgeDataset, Resource, ResourceType
-from flowforge.simulation.model import SimInputs, offered_load
+from flowforge.geometry.routing import RoutingNetwork
+from flowforge.simulation.model import SimOptions, build_sim_inputs, offered_load
 
 WHATIF_PREFIX = "WHATIF-"
+STABLE_LOAD = 1.0  # offered load must be strictly below this (queue stability condition)
 
 
 def add_machines(ds: FlowForgeDataset, extra: dict[str, int]) -> FlowForgeDataset:
@@ -48,35 +55,41 @@ def add_machines(ds: FlowForgeDataset, extra: dict[str, int]) -> FlowForgeDatase
     return ds.model_copy(update={"resources": ds.resources + tuple(new)})
 
 
-def required_extra_machines(
-    inputs: SimInputs, cfg: SimulationConfig, target_utilization: float
-) -> dict[str, int]:
-    """Smallest number of added single machines per department so that offered load <=
-    ``target_utilization``. Offered load is expected demand over available capacity."""
-    if not 0 < target_utilization < 1:
-        raise ValueError("target_utilization must be in (0, 1)")
-    load = offered_load(inputs, cfg)
-    down: dict[str, float] = {}
-    for f in inputs.failures:
-        down[f.department_id] = down.get(f.department_id, 0.0) + f.capacity * (
-            f.mttr_h / (f.mtbf_h + f.mttr_h)
-        )
+@dataclass(frozen=True)
+class LadderStep:
+    step: int
+    added_department: str | None  # None for the as-is starting point
+    extra_machines: dict[str, int]  # cumulative
+    offered_load: dict[str, float]
+
+    @property
+    def max_load(self) -> float:
+        return max(self.offered_load.values())
+
+    @property
+    def stable(self) -> bool:
+        return self.max_load < STABLE_LOAD
+
+
+def capacity_ladder(
+    ds: FlowForgeDataset,
+    layout_id: str,
+    cfg: SimulationConfig,
+    routing: RoutingNetwork | None = None,
+    options: SimOptions | None = None,
+    max_steps: int = 100,
+) -> tuple[LadderStep, ...]:
+    """As-is point plus one step per added machine, until every offered load is below 1."""
     extra: dict[str, int] = {}
-    for d, rho in load.items():
-        if rho <= target_utilization:
-            continue
-        cap = inputs.machine_capacity[d] - down.get(d, 0.0)
-        work = rho * cap  # machine-equivalents of work per hour
-        # each added machine contributes its availability (same MTBF/MTTR as the template)
-        avail = 1.0 - _unavail(inputs, d)
-        need = math.ceil((work / target_utilization - cap) / avail - 1e-12)
-        extra[d] = max(need, 1)
-    return extra
-
-
-def _unavail(inputs: SimInputs, dept: str) -> float:
-    fs = [f for f in inputs.failures if f.department_id == dept]
-    if not fs:
-        return 0.0
-    f = fs[0]
-    return f.mttr_h / (f.mtbf_h + f.mttr_h)
+    steps: list[LadderStep] = []
+    added: str | None = None
+    for k in range(max_steps + 1):
+        inputs = build_sim_inputs(add_machines(ds, extra), layout_id, cfg, routing, options)
+        load = offered_load(inputs)
+        step = LadderStep(k, added, dict(extra), load)
+        steps.append(step)
+        if step.stable:
+            return tuple(steps)
+        added = max(sorted(load), key=lambda d: load[d])  # ties: smallest department id
+        extra[added] = extra.get(added, 0) + 1
+    raise RuntimeError("capacity ladder did not become stable")
