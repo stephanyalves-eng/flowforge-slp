@@ -14,21 +14,24 @@ plant:
   shifts_per_day: 2
   shift_duration_h: 8.0
   working_days_per_month: 20
+  relocation_project_cost: 25000.0   # fictitious one-off project cost (USD)
   corridors:
     - {corridor_id: COR-01, x_m: 0.0, y_m: 19.0, width_m: 80.0, height_m: 2.0}
   obstacles: []
 
+# relocation_cost = area x fictitious USD/m2 (storage/shipping 45-60, packaging 90, quality 110,
+# assembly 140, cutting 180, machining 320, surface treatment 450). ASSUMPTIONS, not quotes.
 departments:
-  - {department_id: D01, name: Receiving,              area_m2: 180, width_m: 9.5,   height_m: 19.0, fixed: true}
-  - {department_id: D02, name: Raw Material Storage,   area_m2: 300, width_m: 15.5,  height_m: 19.0, fixed: false}
-  - {department_id: D03, name: Cutting,                area_m2: 220, width_m: 11.5,  height_m: 19.0, fixed: false}
-  - {department_id: D04, name: Machining,              area_m2: 300, width_m: 15.5,  height_m: 19.0, fixed: false}
-  - {department_id: D05, name: Surface Treatment,      area_m2: 180, width_m: 9.5,   height_m: 19.0, fixed: false}
-  - {department_id: D06, name: Assembly,               area_m2: 320, width_m: 16.75, height_m: 19.0, fixed: false}
-  - {department_id: D07, name: Quality Inspection,     area_m2: 160, width_m: 8.5,   height_m: 19.0, fixed: false}
-  - {department_id: D08, name: Packaging,              area_m2: 160, width_m: 8.5,   height_m: 19.0, fixed: false}
-  - {department_id: D09, name: Finished Goods Storage, area_m2: 240, width_m: 12.5,  height_m: 19.0, fixed: false}
-  - {department_id: D10, name: Shipping,               area_m2: 180, width_m: 9.5,   height_m: 19.0, fixed: true}
+  - {department_id: D01, name: Receiving,              area_m2: 180, width_m: 9.5,   height_m: 19.0, fixed: true, relocation_cost: 10800}
+  - {department_id: D02, name: Raw Material Storage,   area_m2: 300, width_m: 15.5,  height_m: 19.0, fixed: false, relocation_cost: 13500}
+  - {department_id: D03, name: Cutting,                area_m2: 220, width_m: 11.5,  height_m: 19.0, fixed: false, relocation_cost: 39600}
+  - {department_id: D04, name: Machining,              area_m2: 300, width_m: 15.5,  height_m: 19.0, fixed: false, relocation_cost: 96000}
+  - {department_id: D05, name: Surface Treatment,      area_m2: 180, width_m: 9.5,   height_m: 19.0, fixed: false, relocation_cost: 81000}
+  - {department_id: D06, name: Assembly,               area_m2: 320, width_m: 16.75, height_m: 19.0, fixed: false, relocation_cost: 44800}
+  - {department_id: D07, name: Quality Inspection,     area_m2: 160, width_m: 8.5,   height_m: 19.0, fixed: false, relocation_cost: 17600}
+  - {department_id: D08, name: Packaging,              area_m2: 160, width_m: 8.5,   height_m: 19.0, fixed: false, relocation_cost: 14400}
+  - {department_id: D09, name: Finished Goods Storage, area_m2: 240, width_m: 12.5,  height_m: 19.0, fixed: false, relocation_cost: 14400}
+  - {department_id: D10, name: Shipping,               area_m2: 180, width_m: 9.5,   height_m: 19.0, fixed: true, relocation_cost: 10800}
 
 # Baseline (S0) arrangement: slots are derived from these bands, left to right.
 # This arrangement is an illustrative, organically-grown layout, NOT an optimized one.

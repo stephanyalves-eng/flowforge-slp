@@ -65,6 +65,13 @@ def build_report(study: Study) -> str:
             ]
         ),
         "",
+        "## Investment and payback (fictitious prices)",
+        "",
+        _md_table(t["financials"]) if len(t["financials"]) else "No relocation prices in the data.",
+        "",
+        "Payback is investment divided by the planned saving per year (working days per month "
+        "x 12); undiscounted and without demand growth.",
+        "",
         "Claims: `proven_optimal_scaled_model` holds for the stated CP-SAT model only; CRAFT is "
         "a local optimum, never a global one.",
         "",

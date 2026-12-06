@@ -1,0 +1,9 @@
+scenario_id,layout_id,description,method,status,optimality_claim,verified_by_enumeration,selected
+S0,L-S0,Baseline layout (reference),baseline,BASELINE,not_applicable,,False
+S1,L-S1,CRAFT pairwise-exchange improvement from S0,craft,LOCAL_OPTIMUM,local_optimum_only,,False
+S2,L-S2,CP-SAT global minimum of handling cost per day,cp-sat,OPTIMAL,proven_optimal_scaled_model,,False
+S3-K1,L-S3-K1,CP-SAT best layout with at most 1 relocated department(s),cp-sat,OPTIMAL,proven_optimal_scaled_model,,False
+S3-K2,L-S3-K2,CP-SAT best layout with at most 2 relocated department(s),cp-sat,OPTIMAL,proven_optimal_scaled_model,,False
+S3-K3,L-S3-K3,CP-SAT best layout with at most 3 relocated department(s),cp-sat,OPTIMAL,proven_optimal_scaled_model,,True
+S3-K5,L-S3-K5,CP-SAT best layout with at most 5 relocated department(s),cp-sat,OPTIMAL,proven_optimal_scaled_model,,False
+S3-K6,L-S3-K6,CP-SAT best layout with at most 6 relocated department(s),cp-sat,OPTIMAL,proven_optimal_scaled_model,,False

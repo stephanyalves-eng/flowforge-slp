@@ -28,6 +28,8 @@ FIELD_UNITS: dict[str, str] = {
     "setup_time_min_per_batch": "min/batch",
     "rework_rate": "fraction in [0, 1)",
     "handling_cost_per_unit_m": "currency/(unit*m)",
+    "relocation_cost": "currency (one-off)",
+    "relocation_project_cost": "currency (one-off)",
     "mtbf_h": "hours between failures",
     "mttr_h": "hours to repair",
 }

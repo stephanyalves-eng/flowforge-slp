@@ -55,6 +55,7 @@ class SimOptions:
 
     process_time_cv: float = 0.0  # gamma CV of process time; 0 = deterministic (data)
     dispatch: str = "nearest"  # "nearest" (shortest empty leg) or "first_idle"
+    queue: str = "fifo"  # waiting trips: "fifo" or "nearest" (pickup closest to the freed vehicle)
     parking: str = "stay"  # "stay" where the last drop-off was, or "home" (waiting point)
     transport_speed_m_s: float | None = None  # None: use the dataset's transporter speed
     load_unload_min: float | None = None  # None: use the dataset's value
@@ -115,6 +116,8 @@ def build_sim_inputs(
 ) -> SimInputs:
     """Translate the dataset and a layout into simulation inputs; fail loudly if inconsistent."""
     opts = options or SimOptions()
+    if opts.queue not in ("fifo", "nearest"):
+        raise ValueError(f"unknown queue rule {opts.queue!r}")
     if opts.dispatch not in ("first_idle", "nearest"):
         raise ValueError(f"unknown dispatch policy {opts.dispatch!r}")
     if opts.parking not in ("stay", "home"):
@@ -366,7 +369,7 @@ def simulate_replication(
     vehicle_ids = list(inputs.vehicle_ids)
     n_vehicles = len(vehicle_ids)
     idle: list[str] = list(vehicle_ids)
-    waiting: list[tuple[str | None, simpy.Event]] = []  # (only this vehicle | None, grant event)
+    waiting: list[tuple[str | None, simpy.Event, str | None]] = []  # (vehicle|None, grant, pickup)
     homes = dict(zip(vehicle_ids, inputs.vehicle_homes, strict=False))
     go_home = opts.parking == "home"
     vehicle_at: dict[str, str | None] = {
@@ -446,16 +449,22 @@ def simulate_replication(
             idle.remove(vid)
             return vid
         grant = env.event()
-        waiting.append((None, grant))
+        waiting.append((None, grant, a))
         got = yield grant
         return str(got)
 
     def release(vid: str) -> None:
-        for k, (only, grant) in enumerate(waiting):
-            if only is None or only == vid:
-                waiting.pop(k)
-                grant.succeed(vid)
-                return
+        eligible = [k for k, (only, _, _) in enumerate(waiting) if only is None or only == vid]
+        if eligible:
+            k = eligible[0]
+            if opts.queue == "nearest" and waiting[k][0] is None:  # repairs keep their priority
+                k = min(
+                    (j for j in eligible if waiting[j][0] is None),
+                    key=lambda j: empty_to(vid, str(waiting[j][2])),
+                )
+            _, grant, _ = waiting.pop(k)
+            grant.succeed(vid)
+            return
         idle.append(vid)
 
     def one_trip(a: str, b: str, dist: float) -> Generator[simpy.Event, None, None]:
@@ -491,7 +500,7 @@ def simulate_replication(
                 idle.remove(vid)
             else:
                 grant = env.event()
-                waiting.insert(0, (vid, grant))  # repairs go before queued trips
+                waiting.insert(0, (vid, grant, None))  # repairs go before queued trips
                 yield grant
             start = env.now
             yield env.timeout(float(rng.exponential(f.mttr_h)))
@@ -599,6 +608,9 @@ def simulate_replication(
         metrics["transporter_downtime_share"] = transport_down.total / fleet_h
         metrics["empty_distance_m_per_day"] = moved["empty"] / days
         metrics["transport_wait_h_mean"] = float(np.mean(transport_wait)) if transport_wait else nan
+        metrics["transport_wait_share"] = (
+            float(np.mean([w > 1e-9 for w in transport_wait])) if transport_wait else nan
+        )
     for d, w in machine_busy.items():
         metrics[f"machine_utilization_{d}"] = w.total / (window_h * inputs.machine_capacity[d])
         metrics[f"machine_downtime_share_{d}"] = machine_down[d].total / (

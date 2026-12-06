@@ -132,6 +132,33 @@ KPI_DEFINITIONS: tuple[KpiDefinition, ...] = (
         False,
     ),
     KpiDefinition(
+        "investment",
+        "Relocation investment",
+        "currency",
+        "One-off cost: relocation cost of every moved department plus the plant's relocation "
+        "project cost (dataset values, fictitious).",
+        "financial",
+        False,
+    ),
+    KpiDefinition(
+        "saving_per_year",
+        "Planned saving per year",
+        "currency/year",
+        "Planned handling-cost saving versus S0 per day x working days per year "
+        "(working days per month x 12).",
+        "financial",
+        True,
+    ),
+    KpiDefinition(
+        "payback_years",
+        "Simple payback",
+        "years",
+        "Investment divided by planned saving per year; undefined when there is no saving. "
+        "Undiscounted, no demand growth.",
+        "financial",
+        False,
+    ),
+    KpiDefinition(
         "empty_m_per_day_estimated",
         "Estimated empty distance",
         "m/day",
@@ -188,6 +215,13 @@ def scenario_kpi_table(study: Study, scenarios: list[str] | None = None) -> pd.D
         on="scenario_id",
         how="left",
     )
+    fin = study.tables["financials"]
+    if len(fin):
+        out = out.merge(
+            fin[["scenario_id", "investment", "saving_per_year", "payback_years"]],
+            on="scenario_id",
+            how="left",
+        )
     sim = simulated_kpis(study).pivot(index="scenario_id", columns="kpi_id", values="mean")
     out = out.merge(sim.reset_index(), on="scenario_id", how="left")
     if scenarios is not None:

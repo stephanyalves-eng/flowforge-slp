@@ -1,0 +1,27 @@
+# SA Design System 2.0 (light). Values match assets/brand/tokens.json.
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#06402B"
+backgroundColor = "#FBF9F4"
+secondaryBackgroundColor = "#EFEBE1"
+textColor = "#2B2F2E"
+borderColor = "#E7E2D9"
+baseRadius = "6px"
+font = "sans-serif"
+headingFont = "serif"
+redColor = "#9B3434"
+greenColor = "#235F46"
+blueColor = "#376C8C"
+orangeColor = "#9A6412"
+
+[theme.sidebar]
+backgroundColor = "#06402B"
+secondaryBackgroundColor = "#0A4D34"
+textColor = "#FBF9F4"
+primaryColor = "#8FAF9E"

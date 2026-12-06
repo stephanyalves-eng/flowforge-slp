@@ -1,0 +1,18 @@
+kpi_id,name,unit,definition,source,higher_is_better
+handling_cost_planned,Planned handling cost,currency/day,Sum over flows of units/day x cost per unit-metre x routed distance of the layout (objective of the optimization).,optimization,False
+relative_to_baseline,Cost relative to baseline,ratio,Planned handling cost of the scenario divided by that of the baseline layout S0.,optimization,False
+relocated_departments,Relocated departments,count,Departments whose slot differs from the baseline layout.,optimization,False
+relocated_area_m2,Relocated area,m2,Sum of the nominal area of the relocated departments (disruption proxy; the data has no relocation price).,optimization,False
+throughput_units_per_day,Throughput,units/day,Completed units per working day inside the observation window.,simulation,True
+lead_time_h_mean,Mean lead time,h,Mean time from batch arrival to completion (completed batches only).,simulation,False
+queue_time_h_mean,Mean queue time,h,Mean time a batch waits for machines and operators over its whole routing.,simulation,False
+wip_units_mean,Mean work in process,units,Time-average number of units in the plant.,simulation,False
+batches_in_system_end,Backlog at horizon,batches,Batches still in the system when the simulation ends.,simulation,False
+transporter_utilization,Transporter utilization,fraction,Busy time of the vehicles (empty + loaded + load/unload) over fleet time.,simulation,
+loaded_distance_m_per_day,Loaded distance,m/day,Metres driven with a load per working day (trips x routed distance).,simulation,False
+empty_distance_m_per_day,Empty distance,m/day,Metres driven empty to reach pickups per working day.,simulation,False
+handling_cost_per_day,Simulated handling cost,currency/day,"Handling cost of the moves actually made in the simulation (batches stuck in queues do not travel, so it can be below the planned cost).",simulation,False
+investment,Relocation investment,currency,"One-off cost: relocation cost of every moved department plus the plant's relocation project cost (dataset values, fictitious).",financial,False
+saving_per_year,Planned saving per year,currency/year,Planned handling-cost saving versus S0 per day x working days per year (working days per month x 12).,financial,True
+payback_years,Simple payback,years,"Investment divided by planned saving per year; undefined when there is no saving. Undiscounted, no demand growth.",financial,False
+empty_m_per_day_estimated,Estimated empty distance,m/day,Closed-form estimate from the flows (docs/transport-study.md); exact only under its independence assumption.,estimate,False

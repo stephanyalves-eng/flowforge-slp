@@ -19,7 +19,7 @@ Core           flowforge.core (schemas, units, config, provenance, validation)
 | `slp` | P-Q, From-To, flow-derived REL, space/assignment feasibility, relationship graph, diagnostics | Implemented, tested (Phase 2) |
 | `optimization` | Objective, CRAFT, CP-SAT, exhaustive verifier, scenarios S0-S3 (S3 = relocation/cost frontier), S4 demand sensitivity (routed distances in `geometry/routing.py`) | Implemented, tested (Phase 3) |
 | `simulation` | SimPy DES (`model.py`), replications, CRN, confidence intervals, paired differences (`experiment.py`) | Implemented, tested (Phase 4) |
-| `analytics` | Study bundle (`study.py`), KPIs (`kpis.py`), guarded DuckDB (`store.py`) | Implemented, tested (Phase 5); no financial KPIs (no investment data) |
+| `analytics` | Study bundle (`study.py`), KPIs (`kpis.py`), guarded DuckDB (`store.py`) | Implemented, tested (Phase 5); financial KPIs (`financials.py`: investment, saving per year, payback) and app run settings (`runs.py`) |
 | `reporting` | Power BI star schema, data dictionary, manifest (`export.py`), Markdown report (`report.py`) | Implemented, tested (Phase 5) |
 | `ui` / `app/` | Streamlit pages (`ui/views`), Plotly charts, theme; `app/pages` are thin wrappers | Implemented, tested (Phase 5) |
 

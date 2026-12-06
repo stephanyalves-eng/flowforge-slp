@@ -1,0 +1,147 @@
+# SDL Risk: report page and visual specification. Source of the generated report pages.
+#
+# build_pages.py turns this file into the PBIR pages in pbip/SDLRisk.Report (91 visuals). The pages
+# were opened and inspected in Power BI Desktop 2.159 on 2026-11-22 (see validation/VALIDATION_LOG.md).
+# Layout is also checked statically (bounds, overlaps, fields exist, alt text) by
+# tests/integration/test_risk_powerbi_spec.py.
+#
+# Canvas 1280 x 720 (16:9), 20 px margins, cards with 4 px radius and a 1 px border (brand rules in
+# docs/design-system/README.md). Theme: powerbi/themes/sdl-risk-theme.json.
+#
+# Common frame (pages 1 to 5):
+#   header y 8-48 | filters y 56-104 | KPI row y 112-204 | primary y 216-472 | secondary y 484-684 | footer y 692-716
+# Extra keys the generator understands: top_n and order_by (real top-N visual filters and sorting),
+# visual_filter ("Measure = value"), title_measure (card title driven by a measure), heading (textbox).
+# Color is never the only encoding: bands use text labels, and the 12-month change carries a +/- sign.
+canvas: {width: 1280, height: 720}
+footer_text: "Synthetic data for portfolio demonstration. Risk bands are model outputs, not regulatory findings. Methodology and definitions: see the Methodology & Definitions page."
+
+pages:
+  - id: executive_overview
+    title: Executive Risk Overview
+    question: Where is supplier risk concentrated, is it getting better or worse, and what needs attention first?
+    decisions: [Prioritize high-risk due diligence, Allocate audit resources by risk exposure]
+    visuals:
+      - {id: title, type: textbox, text: Executive Risk Overview, pos: [0, 0, 1280, 56]}
+      - {id: status, type: card, title: Data status, measures: [Data Status], pos: [860, 58, 400, 30], alt: Data status line, shows synthetic data notice, model version and as-of date}
+      - {id: f_month, type: slicer, title: Month, columns: ["Date[Year-Month]"], mode: dropdown single-select, pos: [20, 100, 240, 58], alt: Month slicer sets the as-of date}
+      - {id: f_band, type: slicer, title: Risk band, columns: ["Band[Band]"], mode: dropdown, pos: [272, 100, 240, 58], alt: Risk band slicer}
+      - {id: f_crit, type: slicer, title: Criticality, columns: ["Supplier[Criticality Tier]"], mode: dropdown, pos: [524, 100, 240, 58], alt: Supplier criticality slicer}
+      - {id: f_country, type: slicer, title: Country, columns: ["Supplier[Country]"], mode: dropdown, pos: [776, 100, 240, 58], alt: Country slicer}
+      - {id: f_category, type: slicer, title: Category, columns: ["Supplier[Category]"], mode: dropdown, pos: [1028, 100, 232, 58], alt: Category slicer}
+      - {id: k_score, type: card, title: Average risk score, measures: [Avg Risk Score], title_measure: Score Card Title, pos: [20, 164, 238, 78], alt: Average risk score with change versus 12 months ago}
+      - {id: k_high, type: card, title: High-risk suppliers, measures: [High-Risk Supplier %], pos: [270, 164, 238, 78], alt: Share of suppliers in the High or Critical band}
+      - {id: k_overdue, type: card, title: Overdue due diligence, measures: [Overdue Due Diligence Rate], pos: [520, 164, 238, 78], alt: Share of suppliers without a current due diligence}
+      - {id: k_crit, type: card, title: Open critical findings, measures: [Open Critical Findings], pos: [770, 164, 238, 78], alt: Count of open critical findings}
+      - {id: k_exposure, type: card, title: Risk-weighted exposure, measures: [Risk-Weighted Exposure Rate], pos: [1020, 164, 238, 78], alt: Risk-weighted spend as a share of trailing 12 month spend}
+      - {id: p_trend, type: lineChart, title: Average risk score by month, columns: ["Date[Year-Month]"], measures: [Avg Risk Score], tooltip_measures: [Scored Suppliers, High-Risk Supplier %], pos: [20, 252, 620, 204], alt: Line chart of average risk score by month}
+      - {id: p_bands, type: stackedColumnChart, title: Supplier mix by risk band, columns: ["Date[Year-Month]", "Band[Band]"], measures: [Suppliers by Band], pos: [652, 252, 608, 204], alt: Stacked columns of supplier count by risk band for each month}
+      - {id: s_exposure, type: clusteredBarChart, title: Risk-weighted exposure by category (top 5), columns: ["Supplier[Category]"], measures: [Risk-Weighted Spend Exposure], top_n: 5, order_by: Risk-Weighted Spend Exposure, tooltip_measures: [Spend 12M, Risk-Weighted Exposure Rate, Avg Risk Score], pos: [20, 468, 400, 216], alt: Bar chart of risk-weighted spend exposure by supplier category}
+      - {id: s_drivers, type: clusteredBarChart, title: Average score drivers, columns: ["Driver[Driver]"], measures: [Avg Contribution], pos: [432, 468, 400, 216], alt: Bar chart of the average contribution of each of the five risk dimensions to the score}
+      - {id: s_reasons, type: tableEx, title: Most frequent reason codes, columns: ["RiskReason[Reason Code]", "RiskReason[Dimension]"], measures: [Reason Count], top_n: 8, order_by: Reason Count, pos: [844, 468, 416, 216], alt: Table of the most frequent risk reason codes}
+      - {id: footer, type: textbox, text: footer, pos: [20, 692, 1240, 24]}
+
+  - id: supplier_segmentation
+    title: Supplier Risk Matrix
+    question: Which suppliers combine high risk with high spend?
+    decisions: [Review concentration in high-risk suppliers, Allocate audit resources by risk exposure]
+    visuals:
+      - {id: title, type: textbox, text: Supplier Risk Matrix, pos: [0, 0, 1280, 56]}
+      - {id: status, type: card, title: Data status, measures: [Data Status], pos: [860, 58, 400, 30], alt: Data status line}
+      - {id: f_month, type: slicer, title: Month, columns: ["Date[Year-Month]"], mode: dropdown single-select, pos: [20, 100, 240, 58], alt: Month slicer sets the as-of date}
+      - {id: f_band, type: slicer, title: Risk band, columns: ["Band[Band]"], mode: dropdown, pos: [272, 100, 240, 58], alt: Risk band slicer}
+      - {id: f_crit, type: slicer, title: Criticality, columns: ["Supplier[Criticality Tier]"], mode: dropdown, pos: [524, 100, 240, 58], alt: Supplier criticality slicer}
+      - {id: f_country, type: slicer, title: Country, columns: ["Supplier[Country]"], mode: dropdown, pos: [776, 100, 240, 58], alt: Country slicer}
+      - {id: f_category, type: slicer, title: Category, columns: ["Supplier[Category]"], mode: dropdown, pos: [1028, 100, 232, 58], alt: Category slicer}
+      - {id: k_score, type: card, title: Average risk score, measures: [Avg Risk Score], pos: [20, 164, 238, 78], alt: Average risk score}
+      - {id: k_high, type: card, title: High-risk suppliers, measures: [High-Risk Supplier %], pos: [270, 164, 238, 78], alt: Share of suppliers in the High or Critical band}
+      - {id: k_worse, type: card, title: Worsened vs 12 months ago, measures: [Suppliers Worsened vs 12M Ago], pos: [520, 164, 238, 78], alt: Share of suppliers whose band is higher than 12 months ago}
+      - {id: k_exposure, type: card, title: Risk-weighted exposure, measures: [Risk-Weighted Spend Exposure], pos: [770, 164, 238, 78], alt: Risk-weighted spend exposure in US dollars}
+      - {id: k_scored, type: card, title: Scored suppliers, measures: [Scored Suppliers], pos: [1020, 164, 238, 78], alt: Number of suppliers scored at the as-of date}
+      - {id: p_scatter, type: scatterChart, title: Spend versus risk score by supplier, columns: ["Supplier[Supplier Name]"], measures: [Spend 12M, Avg Risk Score], tooltip_measures: [Risk-Weighted Spend Exposure], pos: [20, 252, 720, 204], drill_through_target: supplier_detail, alt: Scatter of trailing 12 month spend against risk score for each supplier}
+      - {id: p_bands, type: clusteredBarChart, title: Suppliers by band, columns: ["Band[Band]"], measures: [Suppliers by Band], pos: [752, 252, 508, 204], alt: Bar chart of supplier counts by risk band}
+      - {id: s_table, type: tableEx, title: Highest risk-weighted exposure, columns: ["Supplier[Supplier Name]", "Supplier[Country]", "Supplier[Criticality Tier]"], measures: [Avg Risk Score, Spend 12M, Risk-Weighted Spend Exposure], top_n: 10, order_by: Risk-Weighted Spend Exposure, drill_through_target: supplier_detail, pos: [20, 468, 820, 216], alt: Table of the ten suppliers with the highest risk-weighted spend exposure}
+      - {id: s_country, type: clusteredBarChart, title: Average score by country (top 5), columns: ["Supplier[Country]"], measures: [Avg Risk Score], top_n: 5, order_by: Avg Risk Score, tooltip_measures: [Scored Suppliers, Spend 12M], pos: [852, 468, 408, 216], alt: Bar chart of average risk score by country}
+      - {id: footer, type: textbox, text: footer, pos: [20, 692, 1240, 24]}
+
+  - id: due_diligence
+    title: Due Diligence Monitoring
+    question: Are the right suppliers assessed on time, and which critical suppliers lack a current assessment?
+    decisions: [Prioritize high-risk due diligence]
+    visuals:
+      - {id: title, type: textbox, text: Due Diligence Monitoring, pos: [0, 0, 1280, 56]}
+      - {id: status, type: card, title: Data status, measures: [Data Status], pos: [860, 58, 400, 30], alt: Data status line}
+      - {id: f_month, type: slicer, title: Month, columns: ["Date[Year-Month]"], mode: dropdown single-select, pos: [20, 100, 240, 58], alt: Month slicer sets the as-of date}
+      - {id: f_rating, type: slicer, title: Assessment rating, columns: ["DueDiligence[Risk Rating]"], mode: dropdown, pos: [272, 100, 240, 58], alt: Due diligence rating slicer}
+      - {id: f_crit, type: slicer, title: Criticality, columns: ["Supplier[Criticality Tier]"], mode: dropdown, pos: [524, 100, 240, 58], alt: Supplier criticality slicer}
+      - {id: f_country, type: slicer, title: Country, columns: ["Supplier[Country]"], mode: dropdown, pos: [776, 100, 240, 58], alt: Country slicer}
+      - {id: f_category, type: slicer, title: Category, columns: ["Supplier[Category]"], mode: dropdown, pos: [1028, 100, 232, 58], alt: Category slicer}
+      - {id: k_completion, type: card, title: Completion rate (12 months), measures: [Due Diligence Completion Rate], pos: [20, 164, 238, 78], alt: Share of assessments due in the last 12 months that are completed}
+      - {id: k_overdue, type: card, title: Overdue due diligence, measures: [Overdue Due Diligence Rate], pos: [270, 164, 238, 78], alt: Share of suppliers without a current due diligence}
+      - {id: k_coverage, type: card, title: Critical supplier coverage, measures: [Critical Supplier Coverage], pos: [520, 164, 238, 78], alt: Share of critical suppliers with a current due diligence}
+      - {id: k_without, type: card, title: No current due diligence, measures: [Suppliers Without Current DD], pos: [770, 164, 238, 78], alt: Number of suppliers without a current due diligence}
+      - {id: k_suppliers, type: card, title: Suppliers, measures: [Supplier Count], pos: [1020, 164, 238, 78], alt: Number of suppliers in the current selection}
+      - {id: p_trend, type: lineChart, title: Overdue due diligence rate by month, columns: ["Date[Year-Month]"], measures: [Overdue Due Diligence Rate], tooltip_measures: [Suppliers Without Current DD, Due Diligence Completion Rate], pos: [20, 252, 720, 204], alt: Line chart of the overdue due diligence rate by month}
+      - {id: p_crit, type: clusteredBarChart, title: Suppliers without current due diligence by criticality, columns: ["Supplier[Criticality Tier]"], measures: [Suppliers Without Current DD], tooltip_measures: [Overdue Due Diligence Rate, Supplier Count], pos: [752, 252, 508, 204], alt: Bar chart of suppliers without a current due diligence by criticality tier}
+      - {id: s_table, type: tableEx, title: Suppliers without current due diligence, columns: ["Supplier[Supplier Name]", "Supplier[Criticality Tier]", "Supplier[Country]"], measures: [Avg Risk Score], order_by: Avg Risk Score, visual_filter: Current DD Flag = 0, drill_through_target: supplier_detail, pos: [20, 468, 820, 216], alt: Table of suppliers that have no current due diligence}
+      - {id: s_country, type: clusteredBarChart, title: Overdue rate by country (top 5), columns: ["Supplier[Country]"], measures: [Overdue Due Diligence Rate], top_n: 5, order_by: Overdue Due Diligence Rate, tooltip_measures: [Suppliers Without Current DD, Supplier Count], pos: [852, 468, 408, 216], alt: Bar chart of the overdue due diligence rate by country}
+      - {id: footer, type: textbox, text: footer, pos: [20, 692, 1240, 24]}
+
+  - id: findings_remediation
+    title: Audit & Remediation
+    question: Which findings and corrective actions are overdue, and are audits aimed where the risk is?
+    decisions: [Escalate overdue corrective actions, Allocate audit resources by risk exposure]
+    visuals:
+      - {id: title, type: textbox, text: Audit & Remediation, pos: [0, 0, 1280, 56]}
+      - {id: status, type: card, title: Data status, measures: [Data Status], pos: [860, 58, 400, 30], alt: Data status line}
+      - {id: f_month, type: slicer, title: Month, columns: ["Date[Year-Month]"], mode: dropdown single-select, pos: [20, 100, 240, 58], alt: Month slicer sets the as-of date}
+      - {id: f_severity, type: slicer, title: Severity, columns: ["Finding[Severity]"], mode: dropdown, pos: [272, 100, 240, 58], alt: Finding severity slicer}
+      - {id: f_crit, type: slicer, title: Criticality, columns: ["Supplier[Criticality Tier]"], mode: dropdown, pos: [524, 100, 240, 58], alt: Supplier criticality slicer}
+      - {id: f_country, type: slicer, title: Country, columns: ["Supplier[Country]"], mode: dropdown, pos: [776, 100, 240, 58], alt: Country slicer}
+      - {id: f_category, type: slicer, title: Category, columns: ["Supplier[Category]"], mode: dropdown, pos: [1028, 100, 232, 58], alt: Category slicer}
+      - {id: k_crit, type: card, title: Open critical findings, measures: [Open Critical Findings], pos: [20, 164, 238, 78], alt: Count of open critical findings}
+      - {id: k_open, type: card, title: Open findings, measures: [Open Findings], pos: [270, 164, 238, 78], alt: Count of open findings of any severity}
+      - {id: k_closure, type: card, title: Closure time (days), measures: [Corrective Action Closure Days], pos: [520, 164, 238, 78], alt: Mean days to close corrective actions closed in the last 12 months}
+      - {id: k_overdue_ca, type: card, title: Overdue corrective actions, measures: [Overdue Corrective Actions], pos: [770, 164, 238, 78], alt: Count of corrective actions past their due date and not closed}
+      - {id: k_audits, type: card, title: Audits (12 months), measures: [Audits Last 12M], pos: [1020, 164, 238, 78], alt: Number of audits in the last 12 months}
+      - {id: p_trend, type: lineChart, title: Open critical findings by month, columns: ["Date[Year-Month]"], measures: [Open Critical Findings], tooltip_measures: [Open Findings, Overdue Corrective Actions], pos: [20, 252, 720, 204], alt: Line chart of open critical findings at each month end}
+      - {id: p_severity, type: clusteredBarChart, title: Open findings by severity, columns: ["Finding[Severity]"], measures: [Open Findings], order_by: Open Findings, pos: [752, 252, 508, 204], alt: Bar chart of open findings by severity}
+      - {id: s_table, type: tableEx, title: Suppliers with overdue corrective actions, columns: ["Supplier[Supplier Name]", "Supplier[Criticality Tier]"], measures: [Overdue Corrective Actions, Avg Risk Score], top_n: 10, order_by: Overdue Corrective Actions, drill_through_target: supplier_detail, pos: [20, 468, 600, 216], alt: Table of the ten suppliers with the most overdue corrective actions}
+      - {id: s_category, type: clusteredBarChart, title: Open findings by finding category, columns: ["Finding[Finding Category]"], measures: [Open Findings], order_by: Open Findings, pos: [632, 468, 628, 216], alt: Bar chart of open findings by finding category}
+      - {id: footer, type: textbox, text: footer, pos: [20, 692, 1240, 24]}
+
+  - id: supplier_detail
+    title: Supplier Detail
+    question: Why does this supplier have this score, and what changed?
+    decisions: [Prioritize high-risk due diligence, Escalate overdue corrective actions]
+    drill_through: {field: "Supplier[Supplier Name]", keep_all_filters: true}
+    visuals:
+      - {id: title, type: textbox, text: Supplier Detail, pos: [0, 0, 1280, 56]}
+      - {id: a_supplier, type: card, title: Supplier, measures: [Selected Supplier], pos: [20, 100, 520, 58], alt: Name of the selected supplier}
+      - {id: status, type: card, title: Data status, measures: [Data Status], pos: [860, 58, 400, 30], alt: Data status line}
+      - {id: a_country, type: card, title: Country, measures: [Selected Country], pos: [552, 100, 230, 58], alt: Supplier country}
+      - {id: a_category, type: card, title: Category, measures: [Selected Category], pos: [794, 100, 230, 58], alt: Supplier category}
+      - {id: a_crit, type: card, title: Criticality, measures: [Selected Criticality], pos: [1036, 100, 224, 58], alt: Supplier criticality tier}
+      - {id: k_score, type: card, title: Risk score, measures: [Avg Risk Score], title_measure: Supplier Score Card Title, pos: [20, 164, 238, 78], alt: Risk score with change versus 12 months ago}
+      - {id: k_band, type: card, title: Risk band, measures: [Current Band], pos: [270, 164, 238, 78], alt: Current risk band as text}
+      - {id: k_findings, type: card, title: Open findings, measures: [Open Findings], pos: [520, 164, 238, 78], alt: Count of open findings}
+      - {id: k_ca, type: card, title: Overdue corrective actions, measures: [Overdue Corrective Actions], pos: [770, 164, 238, 78], alt: Count of overdue corrective actions}
+      - {id: k_spend, type: card, title: Spend (12 months), measures: [Spend 12M], pos: [1020, 164, 238, 78], alt: Trailing 12 month spend with this supplier}
+      - {id: p_trend, type: lineChart, title: Risk score by month, columns: ["Date[Year-Month]"], measures: [Avg Risk Score], tooltip_measures: [Spend 12M, Open Findings], pos: [20, 252, 720, 204], alt: Line chart of this supplier's risk score by month}
+      - {id: p_drivers, type: clusteredBarChart, title: Score drivers, columns: ["Driver[Driver]"], measures: [Avg Contribution], pos: [752, 252, 508, 204], alt: Bar chart of what each risk dimension contributes to this supplier's score}
+      - {id: s_reasons, type: tableEx, title: Reason codes, columns: ["RiskReason[Reason Code]", "RiskReason[Detail]"], pos: [20, 468, 400, 216], alt: Table of reason codes explaining the score}
+      - {id: s_findings, type: tableEx, title: Findings, columns: ["Finding[Identified Date]", "Finding[Severity]", "Finding[Finding Category]", "Finding[Closed Date]"], pos: [432, 468, 420, 216], alt: Table of this supplier's findings}
+      - {id: s_dd, type: tableEx, title: Due diligence assessments, columns: ["DueDiligence[Due Date]", "DueDiligence[Completed Date]", "DueDiligence[Risk Rating]", "DueDiligence[Outcome]"], pos: [864, 468, 396, 216], alt: Table of this supplier's due diligence assessments}
+      - {id: footer, type: textbox, text: footer, pos: [20, 692, 1240, 24]}
+
+  - id: methodology
+    title: Methodology & Definitions
+    question: How are scores and KPIs defined, and what are the limits?
+    decisions: []
+    visuals:
+      - {id: title, type: textbox, text: Methodology & Definitions, pos: [0, 0, 1280, 56]}
+      - {id: status, type: card, title: Data status, measures: [Data Status], pos: [860, 58, 400, 30], alt: Data status line}
+      - {id: m_data, type: textbox, heading: Data and score model, text: "All data is synthetic: suppliers, findings, audits, due diligence and purchase activity generated from a fixed seed (docs/data_dictionary.md).\nScore model v1.1 weights five dimensions: findings 30%, due diligence 20%, audit and remediation 20%, operations 15%, inherent 15%.\nBands: low below 20, medium 20 to 40, high 40 to 60, critical 60 and above (docs/assumptions.md).", pos: [20, 104, 610, 282]}
+      - {id: m_kpi, type: textbox, heading: KPI definitions, text: "Every KPI is measured as of a month-end and uses only information known on that date.\nSelect a month in the Month slicer to set the date; with no selection the latest month-end is used.\nRates are shown as percentages. The Month, Criticality, Country and Category slicers apply to every page. The Risk band slicer filters score-based figures only, so findings and due diligence counts do not change with it. Full definitions, filters and edge cases: docs/kpi_catalog.md.", pos: [650, 104, 610, 282]}
+      - {id: m_limits, type: textbox, heading: Limitations, text: "All data is synthetic, and scores are model outputs, not regulatory findings or audit conclusions.\nWeights are design choices and have not been validated against real outcomes.\nCorrective action closure time counts only actions that have closed, so it understates delay while a backlog grows.\nEarly 2024 months have partial delivery history, so scores in early 2024 are not comparable with later months.\nOpen critical findings still trend upward in the demo data.", pos: [20, 394, 1240, 290]}
+      - {id: footer, type: textbox, text: footer, pos: [20, 692, 1240, 24]}

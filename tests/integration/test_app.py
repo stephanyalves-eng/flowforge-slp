@@ -27,11 +27,14 @@ def test_there_are_seven_pages_plus_home() -> None:
 def test_page_runs_without_exception(page: str, study_env: None) -> None:
     at = AppTest.from_file(str(ROOT / page), default_timeout=120).run()
     assert not at.exception, [e.value for e in at.exception]
-    text = " ".join(w.value for w in at.warning)
-    assert "SYNTHETIC" in text or page == "app/Home.py"  # synthetic label on every page
+    text = " ".join(m.value for m in at.markdown)
+    assert "SYNTHETIC" in text and "Synthetic data" in text  # label on every page
 
 
-@pytest.mark.parametrize("page", PAGES[1:])
+NEEDS_STUDY = [p for p in PAGES[1:] if "Data_Manager" not in p]
+
+
+@pytest.mark.parametrize("page", NEEDS_STUDY)
 def test_missing_study_shows_error_state(
     page: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -70,3 +73,32 @@ def test_build_study_script(tmp_path: Path) -> None:
     out = tmp_path / "s"
     assert mod.main(["--out", str(out), "--replications", "2"]) == 0
     assert (out / "study_meta.json").exists()
+
+
+def test_data_manager_runs_a_study_with_custom_settings(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, study_dir: Path, dataset_dir: Path
+) -> None:
+    from flowforge.ui.views import data_manager
+
+    monkeypatch.setenv("FLOWFORGE_STUDY_DIR", str(study_dir))
+    monkeypatch.setenv("FLOWFORGE_DATASET_DIR", str(dataset_dir))
+    monkeypatch.setattr(data_manager, "RUNS_ROOT", tmp_path / "runs")
+    at = AppTest.from_file(str(ROOT / "app/pages/2_Data_Manager.py"), default_timeout=300).run()
+    assert not at.exception
+    at.radio[0].set_value("Default plant (configs/plant_ff-slp-002.yaml)").run()
+    reps = next(n for n in at.number_input if n.label == "Replications")
+    reps.set_value(2)
+    at.button[0].click().run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert any("Active study" in s.value for s in at.success)
+    assert at.session_state["active_study_dir"].startswith(str(tmp_path / "runs"))
+    assert (Path(at.session_state["active_study_dir"]) / "study_meta.json").exists()
+
+
+def test_data_manager_works_without_a_study(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("FLOWFORGE_STUDY_DIR", str(tmp_path / "nothing"))
+    at = AppTest.from_file(str(ROOT / "app/pages/2_Data_Manager.py"), default_timeout=60).run()
+    assert not at.exception
+    assert any(b.label == "Run study" for b in at.button)

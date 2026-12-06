@@ -116,9 +116,10 @@ tab order left to right and top to bottom. Slicer on every page: Scenario (max 4
    moved departments per scenario, optimality status and claim, gap.
 4. **Simulation Results**: mean with CI per scenario (error bars), paired differences vs S0
    (flag when CI includes 0), offered load by department (highlight >= 1), replications box plot.
-5. **Financial Impact**: planned handling cost per day and saving per day versus S0. There is **no
-   investment, relocation price or payback data** in the dataset, so no payback or NPV is shown;
-   adding them requires new dataset fields. Show the empty-metre estimate as a metres KPI, not money.
+5. **Financial Impact**: planned handling cost and saving per day versus S0, investment (moved
+   departments + project cost), saving per year and simple payback from `fact_financials`
+   (fictitious prices, schema 1.3.0). Show the empty-metre estimate as a metres KPI, not money.
+   The generated report is in `dashboards/powerbi` (see its README).
 6. **Methodology & Data**: study hash, dataset id and schema version, replications, confidence
    level, CRN, model assumptions, limits (`docs/limitations.md`), data dictionary table, disclaimer.
 

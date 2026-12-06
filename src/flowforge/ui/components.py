@@ -30,6 +30,7 @@ def show_layout(
     show_flows: bool = True,
     key: str,
     compare_to_baseline: bool = True,
+    height: int = 520,
 ) -> None:
     """Plan of a scenario's layout with violations outlined, a text summary and the data."""
     layout_id = study.layout_of(scenario_id)
@@ -43,7 +44,10 @@ def show_layout(
         baseline_layout_id=base,
         flows=flows,
         violations=bad,
-        title=f"Scenario {scenario_id} (layout {layout_id})",
+        title=f"Scenario {scenario_id}"
+        if height < 500
+        else f"Scenario {scenario_id} (layout {layout_id})",
+        height=height,
     )
     st.plotly_chart(fig, width="stretch", key=f"plan-{key}")
     st.caption(layout_alt_text(study.dataset, layout_id, base, bad))

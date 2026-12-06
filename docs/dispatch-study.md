@@ -43,3 +43,11 @@ Dispatch and parking rules are structural choices, not data values; none is assu
 - Throughput does not change (the fleet is never the bottleneck); transport wait stays near 0.001 h under every policy.
 - The empty-leg estimate in `docs/transport-study.md` assumes first-idle dispatch, so it overestimates under `nearest` (see that document); its ranking of layouts still agrees with the simulation.
 - Layout ranking is unchanged under every policy (S2 saves the most loaded distance, K3 stays the selected S3 point).
+
+## Beyond nearest vehicle: queue discipline (checked 2026-12-06)
+
+`SimOptions(queue="nearest")` serves, when a vehicle frees up, the waiting trip whose pickup is closest to it instead of the oldest one (repairs keep priority). Same layouts, 30 replications, CRN; `transport_wait_share` (share of trips that had to wait) was added to the metrics.
+
+- **Transport is not a bottleneck here:** fleet utilization is 17 to 19% and only about 9 to 10% of trips wait at all, for 0.001 h on average. There is almost nothing for a smarter queue rule to reorder.
+- `nearest/stay` + `queue-nearest` versus `nearest/stay`: empty distance -0.3% (S0, -20 m/day), -0.5% (S2, -35 m/day), -0.3% (K3, -23 m/day); the intervals exclude 0 but lead time, throughput and waits do not change.
+- **Decision:** keep `nearest/stay` with first-come-first-served queue as the default; the queue rule stays as an option (`queue="nearest"`), not enabled. Further dispatch ideas (batching trips, look-ahead, assignment by solver) cannot pay off while 90% of trips find an idle vehicle; they would only matter if demand or fleet size changed (use the what-if tools in `docs/bottleneck-and-s4-report.md`).

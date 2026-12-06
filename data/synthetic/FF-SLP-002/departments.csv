@@ -1,11 +1,11 @@
-department_id,name,area_m2,width_m,height_m,fixed
-D01,Receiving,180.0,9.5,19.0,True
-D02,Raw Material Storage,300.0,15.5,19.0,False
-D03,Cutting,220.0,11.5,19.0,False
-D04,Machining,300.0,15.5,19.0,False
-D05,Surface Treatment,180.0,9.5,19.0,False
-D06,Assembly,320.0,16.75,19.0,False
-D07,Quality Inspection,160.0,8.5,19.0,False
-D08,Packaging,160.0,8.5,19.0,False
-D09,Finished Goods Storage,240.0,12.5,19.0,False
-D10,Shipping,180.0,9.5,19.0,True
+department_id,name,area_m2,width_m,height_m,fixed,relocation_cost
+D01,Receiving,180.0,9.5,19.0,True,10800.0
+D02,Raw Material Storage,300.0,15.5,19.0,False,13500.0
+D03,Cutting,220.0,11.5,19.0,False,39600.0
+D04,Machining,300.0,15.5,19.0,False,96000.0
+D05,Surface Treatment,180.0,9.5,19.0,False,81000.0
+D06,Assembly,320.0,16.75,19.0,False,44800.0
+D07,Quality Inspection,160.0,8.5,19.0,False,17600.0
+D08,Packaging,160.0,8.5,19.0,False,14400.0
+D09,Finished Goods Storage,240.0,12.5,19.0,False,14400.0
+D10,Shipping,180.0,9.5,19.0,True,10800.0

@@ -1,6 +1,6 @@
-# Data dictionary (schema version 1.2.0)
+# Data dictionary (schema version 1.3.0)
 
-Change log: 1.2.0 allows transporters to be single vehicles with `mtbf_h`/`mttr_h`. 1.1.0 adds optional `speed_m_s` and `load_unload_min` to transporter resources (fields optional; 1.0.0 files are rejected by the strict version check and must be regenerated with `scripts/generate_dataset.py`).
+Change log: 1.3.0 adds optional `Department.relocation_cost` (USD, one-off) and `PlantSpec.relocation_project_cost` (USD, fictitious). 1.2.0 allows transporters to be single vehicles with `mtbf_h`/`mttr_h`. 1.1.0 adds optional `speed_m_s` and `load_unload_min` to transporter resources (fields optional; 1.0.0 files are rejected by the strict version check and must be regenerated with `scripts/generate_dataset.py`).
 
 All tables are immutable Pydantic models in `src/flowforge/core/schemas.py` and are exported as CSV
 and Parquet by `flowforge.data.export`. Units are encoded in field names. Currency is set in

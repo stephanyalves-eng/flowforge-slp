@@ -20,10 +20,7 @@ from flowforge.ui.charts import (
 )
 from flowforge.ui.theme import (
     DEFAULT_THEME,
-    FIXED_COLOR,
-    MOVED_COLOR,
     OKABE_ITO,
-    VIOLATION_COLOR,
     contrast_ratio,
     load_theme,
 )
@@ -44,10 +41,18 @@ def test_contrast_ratio_known_values() -> None:
 
 def test_default_theme_is_accessible_and_labelled_neutral() -> None:
     assert contrast_ratio(DEFAULT_THEME.text, DEFAULT_THEME.background) >= 4.5
-    assert "placeholder" in DEFAULT_THEME.status.lower() or "neutral" in DEFAULT_THEME.status
+    assert "placeholder" in DEFAULT_THEME.status.lower()
     assert len(OKABE_ITO) == len(set(OKABE_ITO))
-    # status colours are not the only cue (dash, text) but must still differ from each other
-    assert len({MOVED_COLOR, FIXED_COLOR, VIOLATION_COLOR}) == 3
+
+
+def test_committed_tokens_are_sa_design_system_and_accessible() -> None:
+    t = load_theme()
+    assert t.is_brand and "SA Design System 2.0" in t.name
+    assert t.primary == "#06402B" and t.background == "#FBF9F4"
+    for fg in (t.text, t.muted, t.primary, t.favorable, t.unfavorable):
+        assert contrast_ratio(fg, t.background) >= 4.5, fg
+    # the brand accent is decoration only: it is not one of the categorical data colours
+    assert t.accent not in t.categorical
 
 
 def test_load_theme_without_tokens_and_with_tokens(tmp_path: Path) -> None:

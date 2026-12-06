@@ -1,25 +1,11 @@
-# Brand assets (integration placeholder)
+# Brand assets
 
-The SA personal brand design tokens are **not in this repository**, so the app and the Power BI
-guide use a neutral, colour-blind-safe palette (Okabe-Ito) instead of an invented brand palette.
+SA Design System 2.0, used by the Streamlit app and the Power BI report.
 
-To integrate the brand, add `assets/brand/tokens.json` and the app picks it up automatically
-(`flowforge.ui.theme.load_theme`). Expected shape (all keys optional; missing keys keep the
-neutral defaults):
+- `tokens.json`: colours, fonts and spacing. `flowforge.ui.theme.load_theme` reads it and the tests
+  check WCAG AA contrast (4.5:1) for text and muted text.
+- `sa-monogram-c2-forest.svg`: monogram used in the app header and Power BI pages (unmodified).
+- Optional `home-hero.jpg` or `home-hero.png`: picture shown on the app Home page.
 
-```json
-{
-  "name": "SA",
-  "colors": {
-    "primary": "#RRGGBB",
-    "accent": "#RRGGBB",
-    "background": "#RRGGBB",
-    "text": "#RRGGBB",
-    "categorical": ["#RRGGBB", "#RRGGBB"]
-  },
-  "font_family": "Font Name"
-}
-```
-
-Please provide the brand files (tokens, logo, fonts) so they can be wired in; contrast ratios are
-checked by the tests (WCAG AA, 4.5:1 for text).
+`.streamlit/config.toml` repeats the palette because Streamlit reads it before Python runs. Two
+sidebar colours there (`#EFEBE1`, `#0A4D34`) are derived tints, not tokens.

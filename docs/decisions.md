@@ -57,9 +57,10 @@
 - Earlier entries above that mention weights, the 85% target, the 3-shift calendar or demand factors describe the superseded design.
 
 ## Phase 5 decisions (app, analytics, BI)
-- **The UI holds no engine.** Pages call `flowforge.analytics` / `reporting`; the optimization and simulation run once in `scripts/build_study.py` (or the "Build study now" button, fewer replications) and the app reads the stored study (Parquet + CSV + `study_meta.json`, dataset config hash verified on load).
+- **The UI holds no engine.** Pages call `flowforge.analytics` / `reporting`; the optimization and simulation run in `scripts/build_study.py` or from the Data Manager run form (`analytics/runs.py`, validated `RunSettings`, deterministic folder per dataset hash and settings) and the app reads the stored study (Parquet + CSV + `study_meta.json`, dataset config hash verified on load).
 - **Study bundle as the contract** between app and Power BI; the star schema is derived from it with primary/foreign key checks and a SHA-256 manifest.
 - **DuckDB** serves the SQL view with external access disabled and a single read-only SELECT/WITH allowed.
-- **Brand:** `assets/brand` was empty, so a neutral Okabe-Ito palette is used and labelled as a placeholder; `tokens.json` (checked for WCAG 4.5:1) replaces it when supplied.
-- **No financial page with invented numbers:** the dataset has no investment, relocation price or payback, so the Power BI "Financial Impact" page shows planned handling cost and saving only.
+- **Brand:** the app follows SA Design System 2.0 (`assets/brand/tokens.json`, read by `load_theme`, WCAG 4.5:1 checked). Fonts are a local stack (IBM Plex / Newsreader with system fallbacks, no remote requests). `.streamlit/config.toml` carries two derived tints (sidebar) not in the tokens.
+- **Fictitious prices in the dataset (schema 1.3.0):** `Department.relocation_cost` (USD, area x rate by process type) and `PlantSpec.relocation_project_cost` (25,000 USD) are dataset values, authorised by the author and labelled fictitious. Investment = moved-department costs + project cost; saving/yr = saving/day x working days/month x 12; simple undiscounted payback.
+- **Dispatch beyond nearest vehicle:** a nearest-pickup queue rule (`SimOptions.queue`) was tested; it cuts empty distance by 0.3-0.5 % with no change in lead time or throughput (about 9-10 % of trips wait, mean wait 0.001 h). Default stays nearest/stay + FIFO (`docs/dispatch-study.md`).
 - Scenario comparison is limited to 4 scenarios for readability.

@@ -25,15 +25,14 @@
 
 ## Simulation (Phase 4)
 See `docs/simulation-model.md` and `docs/parameter-audit.md`.
-- **Small, assumption-driven time effect of layout.** Speed (1.5 m/s) and load/unload (1 min) are fictitious dataset values (schema 1.1.0); vehicles are individual (own position and failures); the default dispatch is the nearest idle vehicle with vehicles staying at their last drop-off; first-idle dispatch and waiting points are options (`docs/dispatch-study.md`: nearest/stay is best, waiting points hurt); the handling-cost objective ignores empty legs (their expected length is estimated and optimized separately in `docs/transport-study.md`, which overestimates by about 28% against the simulation under nearest dispatch but ranks layouts correctly). Layout effects on time are therefore only as credible as those values.
+- **Small, assumption-driven time effect of layout.** Speed (1.5 m/s) and load/unload (1 min) are fictitious dataset values (schema 1.1.0); vehicles are individual (own position and failures); the default dispatch is the nearest idle vehicle with vehicles staying at their last drop-off; first-idle dispatch and waiting points are options (`docs/dispatch-study.md`: nearest/stay is best, waiting points hurt; a nearest-pickup queue rule changes empty distance by under 0.5% and is not enabled, because only about 10% of trips wait); the handling-cost objective ignores empty legs (their expected length is estimated and optimized separately in `docs/transport-study.md`, which overestimates by about 28% against the simulation under nearest dispatch but ranks layouts correctly). Layout effects on time are therefore only as credible as those values.
 - Process times are deterministic (the data has point values); randomness comes from Poisson demand, exponential failures and geometric rework, whose families are conventions for a given mean.
 - The plant is overloaded at D05 (1.28) and D06 (1.11), so lead time, queue time and WIP depend on the 320 h horizon; there is no steady state. No warm-up is used.
 - Machine pools are shared per department; no buffer limits, dispatching rules or transporter congestion; time counts working hours only.
 - Confidence intervals come from 30 replications of a model of fictitious data.
 
 ## App and BI (Phase 5)
-- The app shows a stored study; changing configs requires rebuilding it (about 40 s at 30 replications).
-- Uploaded datasets are validated and inspected in the Data Manager but are not simulated in the app.
-- No financial return metrics (no investment or relocation price in the data). All values are synthetic.
-- The Power BI `.pbix` is not versioned; `docs/powerbi-spec.md` describes how to build it.
+- The Data Manager can optimize and simulate any valid dataset, but a run takes tens of seconds to minutes depending on replications.
+- Investment and relocation prices are fictitious dataset values (area x rate); payback is simple and undiscounted. All values are synthetic.
+- The Power BI project under `dashboards/powerbi` is generated from specifications and statically checked; its DAX was not executed in Power BI Desktop in this repository (expected values: `dashboards/powerbi/VALIDATION.md`).
 - Visual checks were done in a desktop viewport; screen-reader behaviour of Plotly is limited to the text alternative and data tables provided.

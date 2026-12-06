@@ -36,6 +36,7 @@ METRICS = (
     "lead_time_h_mean",
     "transporter_utilization",
     "transport_wait_h_mean",
+    "transport_wait_share",
     "throughput_units_per_day",
 )
 POLICIES = {
@@ -43,6 +44,10 @@ POLICIES = {
     "nearest/stay": SimOptions(dispatch="nearest", parking="stay"),
     "first_idle/home": SimOptions(dispatch="first_idle", parking="home"),
     "nearest/home": SimOptions(dispatch="nearest", parking="home"),
+    "nearest/stay+queue-nearest": SimOptions(dispatch="nearest", parking="stay", queue="nearest"),
+    "first_idle/stay+queue-nearest": SimOptions(
+        dispatch="first_idle", parking="stay", queue="nearest"
+    ),
 }
 REFERENCE = "nearest/stay"  # the default policy
 

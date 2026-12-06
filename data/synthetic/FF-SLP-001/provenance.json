@@ -8,7 +8,7 @@
     "Qualitative REL entries are unreviewed placeholders awaiting human review.",
     "The 160 m2 not allocated to departments is NOT a validated circulation/safety allowance."
   ],
-  "config_hash": "9e0ae7eff25901b2228b6aec7e84692d038abb0687d5b4775e4700e6b9ecb9b8",
+  "config_hash": "9dbb9e237d7323c7cd0ff64fd3aa9f70f7f224c309a036e91515b0ff6f1c3d35",
   "currency": "USD",
   "dataset_id": "FF-SLP-001",
   "disclaimer": "Synthetic data generated from documented assumptions. It is NOT a measurement of any real facility.",
@@ -17,7 +17,7 @@
   "generator_version": "0.1.0",
   "is_synthetic": true,
   "random_seed": 20261122,
-  "schema_version": "1.2.0",
+  "schema_version": "1.3.0",
   "units": {
     "*_h": "hour",
     "*_m": "metre",
@@ -29,6 +29,8 @@
     "mtbf_h": "hours between failures",
     "mttr_h": "hours to repair",
     "process_time_min_per_unit": "min/unit",
+    "relocation_cost": "currency (one-off)",
+    "relocation_project_cost": "currency (one-off)",
     "rework_rate": "fraction in [0, 1)",
     "setup_time_min_per_batch": "min/batch",
     "trips_per_day": "trips/day",

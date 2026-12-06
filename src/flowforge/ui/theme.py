@@ -1,7 +1,7 @@
-"""Visual tokens: a neutral colour-blind-safe palette, replaced by brand tokens when provided.
+"""Visual tokens: SA Design System 2.0 from ``assets/brand/tokens.json``, else a neutral palette.
 
-The SA brand tokens are not in the repository (``assets/brand/README.md``), so nothing here
-claims to be the brand: the default palette is Okabe-Ito and is reported as a placeholder.
+Without the tokens file the default Okabe-Ito palette is used and reported as a placeholder, so
+nothing claims to be the brand when it is not.
 """
 
 from __future__ import annotations
@@ -30,16 +30,32 @@ BRAND_TOKENS = ROOT / "assets" / "brand" / "tokens.json"
 class Theme:
     name: str
     primary: str
-    accent: str
+    accent: str  # brand accent: decoration only, never a data or status colour
     background: str
     text: str
     categorical: tuple[str, ...]
     font_family: str
     is_brand: bool  # False: neutral placeholder palette
+    muted: str = "#4D5560"
+    grid: str = "#E3E5E8"
+    border: str = "#D5D8DC"
+    border_strong: str = "#7A828C"
+    context: str = "#A0A6AD"  # greyed series: everything that is not the point being made
+    sage: str = "#56B4E9"
+    favorable: str = "#009E73"
+    unfavorable: str = "#D55E00"
+    info: str = "#0072B2"
+    sequential: tuple[str, ...] = ("#EEF4F9", "#CFE3F1", "#9CC8E4", "#56B4E9", "#0072B2")
+    font_mono: str = "Consolas, monospace"
+    font_serif: str = "Georgia, serif"
 
     @property
     def status(self) -> str:
-        return "brand tokens loaded" if self.is_brand else "neutral placeholder palette (no brand)"
+        return (
+            f"{self.name} (tokens from assets/brand/tokens.json)"
+            if self.is_brand
+            else f"{self.name} (neutral placeholder; no brand tokens supplied)"
+        )
 
 
 DEFAULT_THEME = Theme(
@@ -52,12 +68,6 @@ DEFAULT_THEME = Theme(
     font_family="sans-serif",
     is_brand=False,
 )
-
-# status colours that never rely on colour alone (charts also use text/dashes)
-MOVED_COLOR = "#E69F00"
-FIXED_COLOR = "#999999"
-VIOLATION_COLOR = "#D55E00"
-FLOW_COLOR = "#0072B2"
 
 
 def _luminance(hex_color: str) -> float:
@@ -90,21 +100,38 @@ def load_theme(path: Path | None = None) -> Theme:
         return DEFAULT_THEME
     raw = json.loads(p.read_text(encoding="utf-8"))
     colors: dict[str, Any] = raw.get("colors", {})
-    cat = tuple(c for c in colors.get("categorical", ()) if _is_hex(c)) or OKABE_ITO
+    fonts: dict[str, Any] = raw.get("fonts", {})
+    d = DEFAULT_THEME
 
     def pick(key: str, default: str) -> str:
         return str(colors[key]) if _is_hex(colors.get(key)) else default
 
+    def palette(key: str, default: tuple[str, ...]) -> tuple[str, ...]:
+        return tuple(c for c in colors.get(key, ()) if _is_hex(c)) or default
+
     theme = Theme(
         name=str(raw.get("name", "brand")),
-        primary=pick("primary", DEFAULT_THEME.primary),
-        accent=pick("accent", DEFAULT_THEME.accent),
-        background=pick("background", DEFAULT_THEME.background),
-        text=pick("text", DEFAULT_THEME.text),
-        categorical=cat,
-        font_family=str(raw.get("font_family", DEFAULT_THEME.font_family)),
+        primary=pick("primary", d.primary),
+        accent=pick("accent", d.accent),
+        background=pick("background", d.background),
+        text=pick("text", d.text),
+        categorical=palette("categorical", OKABE_ITO),
+        font_family=str(raw.get("font_family", fonts.get("sans", d.font_family))),
         is_brand=True,
+        muted=pick("muted", d.muted),
+        grid=pick("grid", d.grid),
+        border=pick("border", d.border),
+        border_strong=pick("border_strong", d.border_strong),
+        context=pick("context", d.context),
+        sage=pick("sage", d.sage),
+        favorable=pick("favorable", d.favorable),
+        unfavorable=pick("unfavorable", d.unfavorable),
+        info=pick("info", d.info),
+        sequential=palette("sequential", d.sequential),
+        font_mono=str(fonts.get("mono", d.font_mono)),
+        font_serif=str(fonts.get("serif", d.font_serif)),
     )
-    if contrast_ratio(theme.text, theme.background) < 4.5:
-        raise ValueError("brand text/background contrast is below WCAG AA (4.5:1)")
+    for fg in (theme.text, theme.muted):
+        if contrast_ratio(fg, theme.background) < 4.5:
+            raise ValueError("brand text/background contrast is below WCAG AA (4.5:1)")
     return theme

@@ -667,3 +667,15 @@ def test_waiting_points_change_the_empty_legs(dataset_expanded: FlowForgeDataset
     b = simulate_replication(home, c, 1)
     assert a.metrics["empty_distance_m_per_day"] != b.metrics["empty_distance_m_per_day"]
     assert b.metrics["transporter_utilization"] > 0
+
+
+def test_queue_rule_validated_and_runs(dataset_expanded: FlowForgeDataset) -> None:
+    c = cfg(replications=1)
+    with pytest.raises(ValueError, match="queue"):
+        build_sim_inputs(dataset_expanded, "L-S0", c, options=SimOptions(queue="lifo"))
+    fifo = build_sim_inputs(dataset_expanded, "L-S0", c)
+    near = build_sim_inputs(dataset_expanded, "L-S0", c, options=SimOptions(queue="nearest"))
+    a = simulate_replication(fifo, c, 1).metrics
+    b = simulate_replication(near, c, 1).metrics
+    assert 0.0 <= a["transport_wait_share"] <= 1.0
+    assert b["throughput_units_per_day"] > 0

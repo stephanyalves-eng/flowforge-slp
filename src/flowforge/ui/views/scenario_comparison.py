@@ -33,10 +33,11 @@ def render() -> None:
         st.error(f"Select at most {MAX_SCENARIOS} scenarios.")
         return
     reference = st.selectbox("Reference", chosen, index=0)
-    cols = st.columns(len(chosen))
-    for col, sid in zip(cols, chosen, strict=True):
-        with col:
-            show_layout(study, sid, show_flows=False, key=f"cmp-{sid}")
+    for row in range(0, len(chosen), 2):  # two plans per row keep each one readable
+        cols = st.columns(2)
+        for col, sid in zip(cols, chosen[row : row + 2], strict=False):
+            with col:
+                show_layout(study, sid, show_flows=False, key=f"cmp-{sid}", height=330)
     table = scenario_kpi_table(study, chosen).set_index("scenario_id")
     names = {k.kpi_id: f"{k.name} ({k.unit})" for k in KPI_DEFINITIONS}
     names.update({"handling_cost_planned": "Planned handling cost (currency/day)"})

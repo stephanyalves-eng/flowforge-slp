@@ -38,6 +38,7 @@ KEY_METRICS = (
     "cycle_time_h_mean",
     "queue_time_h_mean",
     "transport_wait_h_mean",
+    "transport_wait_share",
     "wip_units_mean",
     "batches_in_system_end",
     "transporter_utilization",

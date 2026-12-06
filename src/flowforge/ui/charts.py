@@ -15,17 +15,48 @@ import plotly.graph_objects as go
 
 from flowforge.core.schemas import FlowForgeDataset
 from flowforge.geometry.layout import layout_slots
-from flowforge.ui.theme import (
-    FIXED_COLOR,
-    FLOW_COLOR,
-    MOVED_COLOR,
-    VIOLATION_COLOR,
-    Theme,
-    load_theme,
-)
+from flowforge.ui.theme import Theme, load_theme
 
 _DEPT_ID = re.compile(r"\bD\d+\b")
-BASE_LAYOUT_FILL = "#CFE3F1"
+
+
+def style_figure(fig: go.Figure, th: Theme, height: int | None = None) -> go.Figure:
+    """Apply the shared chart style: serif left-aligned title, mono ticks, rows-only grid."""
+    axis = {
+        "linecolor": th.context,
+        "tickcolor": th.context,
+        "ticks": "outside",
+        "tickfont": {"family": th.font_mono, "size": 11, "color": th.muted},
+        "title": {"font": {"family": th.font_family, "size": 12, "color": th.muted}},
+    }
+    fig.update_layout(
+        font={"family": th.font_family, "size": 13, "color": th.text},
+        paper_bgcolor=th.background,
+        plot_bgcolor=th.background,
+        title={
+            "x": 0,
+            "xref": "paper",
+            "xanchor": "left",
+            "font": {"family": th.font_serif, "size": 19, "color": th.primary},
+        },
+        legend={
+            "orientation": "h",
+            "x": 1,
+            "xanchor": "right",
+            "y": 1.04,
+            "yanchor": "bottom",
+            "font": {"size": 12, "color": th.muted},
+        },
+        hoverlabel={"font": {"family": th.font_family}},
+        margin={"l": 60, "r": 20, "t": 80, "b": 55},
+    )
+    fig.update_xaxes(showgrid=False, zeroline=False, **axis)
+    fig.update_yaxes(
+        showgrid=True, gridcolor=th.grid, zeroline=True, zerolinecolor=th.context, **axis
+    )
+    if height:
+        fig.update_layout(height=height)
+    return fig
 
 
 def departments_in_messages(messages: Iterable[str]) -> set[str]:
@@ -42,6 +73,7 @@ def layout_figure(
     violations: Iterable[str] = (),
     title: str | None = None,
     theme: Theme | None = None,
+    height: int = 520,
 ) -> go.Figure:
     """2D plan: corridors, obstacles, departments, access points, flows and violations.
 
@@ -76,7 +108,7 @@ def layout_figure(
                 "x1": c.x2_m,
                 "y1": c.y2_m,
                 "line": {"width": 0},
-                "fillcolor": "rgba(150,150,150,0.18)",
+                "fillcolor": th.grid,
                 "layer": "below",
             }
         )
@@ -88,8 +120,8 @@ def layout_figure(
                 "y0": o.y_m,
                 "x1": o.x2_m,
                 "y1": o.y2_m,
-                "line": {"color": "#555555", "width": 1, "dash": "dot"},
-                "fillcolor": "rgba(85,85,85,0.45)",
+                "line": {"color": th.border_strong, "width": 1, "dash": "dot"},
+                "fillcolor": th.context,
             }
         )
     occupied = {s.slot_id for s in placed.values()}
@@ -103,18 +135,19 @@ def layout_figure(
                     "y0": s.y_m,
                     "x1": s.x_m + s.width_m,
                     "y1": s.y_m + s.height_m,
-                    "line": {"color": "#888888", "width": 1, "dash": "dash"},
+                    "line": {"color": th.context, "width": 1, "dash": "dash"},
                     "fillcolor": "rgba(0,0,0,0)",
                 }
             )
     xs: list[float] = []
     ys: list[float] = []
     texts: list[str] = []
+    text_colors: list[str] = []
     hover: list[str] = []
     for did, s in sorted(placed.items()):
         moved = bool(base) and base[did].slot_id != s.slot_id
         fixed = dept[did].fixed
-        fill = FIXED_COLOR if fixed else (MOVED_COLOR if moved else BASE_LAYOUT_FILL)
+        fill = th.grid if fixed else (th.primary if moved else th.background)
         broken = did in bad
         shapes.append(
             {
@@ -125,19 +158,21 @@ def layout_figure(
                 "x1": s.x_m + s.width_m,
                 "y1": s.y_m + s.height_m,
                 "line": {
-                    "color": VIOLATION_COLOR if broken else th.text,
+                    "color": th.unfavorable
+                    if broken
+                    else (th.primary if moved else th.border_strong),
                     "width": 4 if broken else 1,
                     "dash": "solid",
                 },
                 "fillcolor": fill,
-                "opacity": 0.9,
             }
         )
         tag = " (moved)" if moved else (" (fixed)" if fixed else "")
         tag += " [violation]" if broken else ""
         xs.append(s.x_m + s.width_m / 2)
         ys.append(s.y_m + s.height_m / 2)
-        texts.append(f"{did}{tag}")
+        texts.append(f"{did}<br>{tag.strip()}" if tag.strip() else did)
+        text_colors.append(th.unfavorable if broken else (th.background if moved else th.text))
         hover.append(
             f"{did} {dept[did].name}<br>slot {s.slot_id}<br>"
             f"{s.width_m:.0f} x {s.height_m:.0f} m = {dept[did].area_m2:.0f} m2{tag}"
@@ -148,7 +183,7 @@ def layout_figure(
             y=ys,
             mode="text",
             text=texts,
-            textfont={"color": th.text, "size": 11},
+            textfont={"color": text_colors, "size": 10, "family": th.font_family},
             hovertext=hover,
             hoverinfo="text",
             name="Departments",
@@ -181,8 +216,8 @@ def layout_figure(
                     x=[a.access_x_m, b.access_x_m],
                     y=[a.access_y_m, b.access_y_m],
                     mode="lines",
-                    line={"color": FLOW_COLOR, "width": width},
-                    opacity=0.6,
+                    line={"color": th.border_strong, "width": width},
+                    opacity=0.7,
                     hovertext=f"{r['from_id']} to {r['to_id']}: {units:.0f} units/day",
                     hoverinfo="text",
                     showlegend=False,
@@ -193,7 +228,7 @@ def layout_figure(
                 x=[None],
                 y=[None],
                 mode="lines",
-                line={"color": FLOW_COLOR, "width": 3},
+                line={"color": th.border_strong, "width": 3},
                 name="Material flow (width = units/day)",
             )
         )
@@ -201,14 +236,23 @@ def layout_figure(
         title=title or f"Layout {layout_id}",
         shapes=shapes,
         xaxis={"title": "x (m)", "range": [-2, p.width_m + 2], "constrain": "domain"},
-        yaxis={"title": "y (m)", "range": [-2, p.height_m + 2], "scaleanchor": "x"},
-        height=520,
+        yaxis={
+            "title": "y (m)",
+            "range": [-2, p.height_m + 2],
+            "scaleanchor": "x",
+            "constrain": "domain",
+        },
+        height=height,
         margin={"l": 40, "r": 10, "t": 50, "b": 40},
         legend={"orientation": "h", "y": -0.15},
-        plot_bgcolor=th.background,
-        paper_bgcolor=th.background,
-        font={"color": th.text, "family": th.font_family},
     )
+    style_figure(fig, th)
+    fig.update_layout(
+        margin={"l": 50, "r": 20, "t": 70, "b": 80},
+        legend={"orientation": "h", "x": 0, "xanchor": "left", "y": -0.14, "yanchor": "top"},
+    )
+    fig.update_xaxes(showgrid=False, zeroline=False)
+    fig.update_yaxes(showgrid=False, zeroline=False)
     return fig
 
 
@@ -228,7 +272,7 @@ def layout_alt_text(
 
 def scenario_cost_figure(scenarios: pd.DataFrame, theme: Theme | None = None) -> go.Figure:
     th = theme or load_theme()
-    colors = [th.accent if bool(s) else th.primary for s in scenarios["selected"]]
+    colors = [th.primary if bool(s) else th.context for s in scenarios["selected"]]
     labels = [
         f"{c:,.1f}" + (" (selected)" if bool(s) else "")
         for c, s in zip(scenarios["handling_cost_per_day"], scenarios["selected"], strict=True)
@@ -246,9 +290,10 @@ def scenario_cost_figure(scenarios: pd.DataFrame, theme: Theme | None = None) ->
         title="Planned handling cost per day by scenario (synthetic data)",
         xaxis_title="Scenario",
         yaxis_title="Handling cost (currency/day)",
-        height=420,
+        showlegend=False,
     )
-    return fig
+    fig.update_traces(textfont={"family": th.font_mono, "size": 11, "color": th.muted})
+    return style_figure(fig, th, 420)
 
 
 def frontier_figure(scenarios: pd.DataFrame, theme: Theme | None = None) -> go.Figure:
@@ -262,9 +307,9 @@ def frontier_figure(scenarios: pd.DataFrame, theme: Theme | None = None) -> go.F
             text=scenarios["scenario_id"],
             textposition="top center",
             marker={
-                "size": [16 if bool(s) else 10 for s in scenarios["selected"]],
+                "size": [18 if bool(s) else 10 for s in scenarios["selected"]],
                 "symbol": ["star" if bool(s) else "circle" for s in scenarios["selected"]],
-                "color": th.primary,
+                "color": [th.primary if bool(s) else th.sage for s in scenarios["selected"]],
             },
         )
     )
@@ -272,9 +317,36 @@ def frontier_figure(scenarios: pd.DataFrame, theme: Theme | None = None) -> go.F
         title="Relocation / cost frontier (star = selected S3 point)",
         xaxis_title="Relocated floor area (m2)",
         yaxis_title="Planned handling cost (currency/day)",
-        height=420,
+        showlegend=False,
     )
-    return fig
+    fig.update_traces(textfont={"family": th.font_mono, "size": 11, "color": th.muted})
+    return style_figure(fig, th, 420)
+
+
+def payback_figure(fin: pd.DataFrame, theme: Theme | None = None) -> go.Figure:
+    """Investment against planned saving per year for every scenario with a relocation."""
+    th = theme or load_theme()
+    d = fin[fin["departments_moved"] > 0]
+    fig = go.Figure()
+    fig.add_bar(
+        x=d["scenario_id"],
+        y=d["investment"],
+        name="Investment (one-off)",
+        marker_color=th.sage,
+    )
+    fig.add_bar(
+        x=d["scenario_id"],
+        y=d["saving_per_year"],
+        name="Planned saving per year",
+        marker_color=th.primary,
+    )
+    fig.update_layout(
+        title="Investment and annual saving by scenario (payback = investment / saving)",
+        xaxis_title="Scenario",
+        yaxis_title="Currency (investment) and currency/year (saving)",
+        barmode="group",
+    )
+    return style_figure(fig, th, 400)
 
 
 def ci_figure(
@@ -290,6 +362,7 @@ def ci_figure(
             mode="markers",
             marker={"size": 10, "color": th.primary},
             error_y={
+                "color": th.border_strong,
                 "type": "data",
                 "symmetric": False,
                 "array": (d["ci_high"] - d["mean"]).tolist(),
@@ -301,16 +374,16 @@ def ci_figure(
         title=f"{metric}: mean and confidence interval",
         xaxis_title="Scenario",
         yaxis_title=f"{metric} ({unit})",
-        height=400,
+        showlegend=False,
     )
-    return fig
+    return style_figure(fig, th, 400)
 
 
 def paired_figure(paired: pd.DataFrame, metric: str, theme: Theme | None = None) -> go.Figure:
     """Paired difference vs the reference scenario, with interval; zero line shown."""
     th = theme or load_theme()
     d = paired[paired["metric"] == metric].sort_values("scenario_id")
-    colors = [th.accent if bool(x) else th.primary for x in d["ci_excludes_zero"]]
+    colors = [th.primary if bool(x) else th.context for x in d["ci_excludes_zero"]]
     fig = go.Figure(
         go.Scatter(
             x=d["scenario_id"],
@@ -330,46 +403,58 @@ def paired_figure(paired: pd.DataFrame, metric: str, theme: Theme | None = None)
         )
     )
     ref = str(d["reference"].iloc[0]) if len(d) else "reference"
-    fig.add_hline(y=0, line_dash="dash")
+    fig.add_hline(y=0, line_dash="dash", line_color=th.border_strong)
     fig.update_layout(
         title=f"{metric}: difference vs {ref} (diamond = interval excludes 0)",
         xaxis_title="Scenario",
         yaxis_title=f"difference in {metric}",
-        height=400,
+        showlegend=False,
     )
-    return fig
+    return style_figure(fig, th, 400)
 
 
-def from_to_figure(frame: pd.DataFrame, title: str) -> go.Figure:
+def from_to_figure(frame: pd.DataFrame, title: str, theme: Theme | None = None) -> go.Figure:
+    th = theme or load_theme()
     fig = go.Figure(
         go.Heatmap(
             z=frame.to_numpy(),
             x=list(frame.columns),
             y=list(frame.index),
-            colorscale="Blues",
+            colorscale=[[i / (len(th.sequential) - 1), c] for i, c in enumerate(th.sequential)],
             colorbar={"title": "per day"},
             hovertemplate="from %{y} to %{x}: %{z:.1f}<extra></extra>",
         )
     )
-    fig.update_layout(
-        title=title, xaxis_title="To", yaxis_title="From", yaxis_autorange="reversed", height=480
-    )
+    fig.update_layout(title=title, xaxis_title="To", yaxis_title="From", yaxis_autorange="reversed")
+    style_figure(fig, th, 480)
+    fig.update_yaxes(showgrid=False, zeroline=False)
     return fig
 
 
-def utilization_figure(load: pd.DataFrame) -> go.Figure:
+def utilization_figure(load: pd.DataFrame, theme: Theme | None = None) -> go.Figure:
     """Offered load vs simulated utilization per department (columns: department_id, ...)."""
+    th = theme or load_theme()
     fig = go.Figure()
-    fig.add_bar(x=load["department_id"], y=load["offered_load"], name="Offered load")
     fig.add_bar(
-        x=load["department_id"], y=load["machine_utilization"], name="Simulated utilization"
+        x=load["department_id"], y=load["offered_load"], name="Offered load", marker_color=th.sage
     )
-    fig.add_hline(y=1.0, line_dash="dash", annotation_text="capacity")
+    fig.add_bar(
+        x=load["department_id"],
+        y=load["machine_utilization"],
+        name="Simulated utilization",
+        marker_color=th.primary,
+    )
+    fig.add_hline(
+        y=1.0,
+        line_dash="dash",
+        line_color=th.unfavorable,
+        annotation_text="capacity",
+        annotation_font_color=th.unfavorable,
+    )
     fig.update_layout(
         title="Offered load and simulated machine utilization (as-is layout)",
         xaxis_title="Department",
         yaxis_title="fraction of capacity",
         barmode="group",
-        height=420,
     )
-    return fig
+    return style_figure(fig, th, 420)

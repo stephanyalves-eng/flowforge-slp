@@ -13,3 +13,7 @@ data/processed/*
 
 # local preview config
 .claude/launch.json
+
+# Power BI project is generated (python dashboards/powerbi/build_*.py)
+dashboards/powerbi/pbip/
+data/processed/app_runs/

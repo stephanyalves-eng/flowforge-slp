@@ -1,0 +1,471 @@
+// FlowForge SLP: DAX measures.
+//
+// Every figure comes from the study tables written by `scripts/build_study.py` and exported by
+// `scripts/export_dashboard.py`; the expected values are listed in VALIDATION.md. All data is
+// SYNTHETIC (fictitious); money is in the dataset currency (USD).
+//
+// Conventions
+//   * "Plain" measures (Planned Cost per Day, Investment, ...) return one value per scenario and
+//     are meant to be split by Scenario in a chart or table.
+//   * "Focus" measures return the value of the scenario in focus: the single scenario chosen in
+//     the slicer, otherwise the selected S3 point. Flow, layout and department views always use it.
+//   * Simulated values are means over replications; their intervals are in CI Low / CI High.
+//
+// Header format: "// MEASURE | name: ... | folder: ... | format: ... | hidden: true"
+
+// The scenario every card and every flow or layout view shows: the single scenario chosen in the slicer, otherwise the selected S3 point (owner decision).
+// MEASURE | name: Focus Scenario | folder: Helpers | format: @
+Focus Scenario =
+SELECTEDVALUE (
+    Scenario[Scenario Id],
+    CALCULATE (
+        SELECTEDVALUE ( Scenario[Scenario Id] ),
+        REMOVEFILTERS ( Scenario ),
+        Scenario[Selected S3] = TRUE ()
+    )
+)
+
+// MEASURE | name: Data Status | folder: Helpers | format: @
+Data Status =
+"Showing "
+    & [Focus Scenario]
+    & "  |  "
+    & FORMAT ( CALCULATE ( MAX ( Meta[Study Replications] ), REMOVEFILTERS () ), "0" )
+    & " replications  |  synthetic data"
+
+// MEASURE | name: Dataset Label | folder: Helpers | format: @
+Dataset Label =
+CALCULATE ( MAX ( Meta[Dataset Id] ), REMOVEFILTERS () )
+
+// Planned handling cost per working day: flows x unit cost x routed distance. A relative planning figure.
+// MEASURE | name: Planned Cost per Day | folder: Layout | format: $ #,0.0
+Planned Cost per Day =
+SUM ( ScenarioResult[Cost per Day] )
+
+// MEASURE | name: Saving per Day | folder: Layout | format: $ #,0.0
+Saving per Day =
+SUM ( ScenarioResult[Saving per Day] )
+
+// MEASURE | name: Baseline Cost per Day | folder: Layout | format: $ #,0.0
+Baseline Cost per Day =
+CALCULATE (
+    SUM ( ScenarioResult[Cost per Day] ),
+    REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = "S0"
+)
+
+// MEASURE | name: Saving % | folder: Layout | format: 0.0%
+Saving % =
+DIVIDE ( [Baseline Cost per Day] - [Planned Cost per Day], [Baseline Cost per Day] )
+
+// MEASURE | name: Relocated Area m2 | folder: Layout | format: #,0
+Relocated Area m2 =
+SUM ( ScenarioResult[Relocated Area m2] )
+
+// MEASURE | name: Relocated Departments | folder: Layout | format: 0
+Relocated Departments =
+SUM ( ScenarioResult[Relocated Departments] )
+
+// MEASURE | name: Solver Gap | folder: Layout | format: 0.0%
+Solver Gap =
+SUM ( ScenarioResult[Solver Gap] )
+
+// MEASURE | name: Geometry Issues | folder: Layout | format: 0
+Geometry Issues =
+SUM ( ScenarioResult[Geometry Issues] )
+
+// One-off: relocation cost of the moved departments plus the project cost (fictitious dataset prices).
+// MEASURE | name: Investment | folder: Financial | format: $ #,0
+Investment =
+SUM ( Financials[Investment] )
+
+// MEASURE | name: Department Cost | folder: Financial | format: $ #,0
+Department Cost =
+SUM ( Financials[Department Cost] )
+
+// MEASURE | name: Project Cost | folder: Financial | format: $ #,0
+Project Cost =
+SUM ( Financials[Project Cost] )
+
+// MEASURE | name: Saving per Year | folder: Financial | format: $ #,0
+Saving per Year =
+SUM ( Financials[Saving per Year] )
+
+// Simple payback: investment divided by planned saving per year; undiscounted.
+// MEASURE | name: Payback Years | folder: Financial | format: 0.0
+Payback Years =
+IF (
+    SUM ( Financials[Departments Moved] ) = 0,
+    BLANK (),
+    SUM ( Financials[Payback Years] )
+)
+
+// MEASURE | name: Loaded m per Day | folder: Transport | format: #,0
+Loaded m per Day =
+SUM ( VehicleDistance[Loaded m per Day] )
+
+// Closed-form estimate; overestimates about 28% versus the simulation under nearest dispatch.
+// MEASURE | name: Empty m per Day Est | folder: Transport | format: #,0
+Empty m per Day Est =
+SUM ( VehicleDistance[Empty m per Day Est] )
+
+// MEASURE | name: Offered Load | folder: Simulation | format: 0.00
+Offered Load =
+SUM ( OfferedLoad[Offered Load] )
+
+// MEASURE | name: Throughput Mean | folder: Simulation | format: #,0.0
+Throughput Mean =
+CALCULATE (
+    SUM ( SimSummary[Mean] ),
+    SimMetric[Metric Id] = "throughput_units_per_day"
+)
+
+// MEASURE | name: Lead Time h Mean | folder: Simulation | format: 0.000
+Lead Time h Mean =
+CALCULATE (
+    SUM ( SimSummary[Mean] ),
+    SimMetric[Metric Id] = "lead_time_h_mean"
+)
+
+// MEASURE | name: Queue Time h Mean | folder: Simulation | format: 0.000
+Queue Time h Mean =
+CALCULATE (
+    SUM ( SimSummary[Mean] ),
+    SimMetric[Metric Id] = "queue_time_h_mean"
+)
+
+// MEASURE | name: WIP Units Mean | folder: Simulation | format: #,0
+WIP Units Mean =
+CALCULATE (
+    SUM ( SimSummary[Mean] ),
+    SimMetric[Metric Id] = "wip_units_mean"
+)
+
+// MEASURE | name: Transporter Utilization Mean | folder: Simulation | format: 0.0%
+Transporter Utilization Mean =
+CALCULATE (
+    SUM ( SimSummary[Mean] ),
+    SimMetric[Metric Id] = "transporter_utilization"
+)
+
+// MEASURE | name: Empty Distance m Mean | folder: Simulation | format: #,0
+Empty Distance m Mean =
+CALCULATE (
+    SUM ( SimSummary[Mean] ),
+    SimMetric[Metric Id] = "empty_distance_m_per_day"
+)
+
+// MEASURE | name: Sim Handling Cost Mean | folder: Simulation | format: $ #,0.0
+Sim Handling Cost Mean =
+CALCULATE (
+    SUM ( SimSummary[Mean] ),
+    SimMetric[Metric Id] = "handling_cost_per_day"
+)
+
+// MEASURE | name: Lead Time CI Low | folder: Simulation | format: 0.000
+Lead Time CI Low =
+CALCULATE ( SUM ( SimSummary[CI Low] ), SimMetric[Metric Id] = "lead_time_h_mean" )
+
+// MEASURE | name: Lead Time CI High | folder: Simulation | format: 0.000
+Lead Time CI High =
+CALCULATE ( SUM ( SimSummary[CI High] ), SimMetric[Metric Id] = "lead_time_h_mean" )
+
+// MEASURE | name: Lead Time Half Width % | folder: Simulation | format: 0.0%
+Lead Time Half Width % =
+CALCULATE ( SUM ( SimSummary[Relative Half Width] ), SimMetric[Metric Id] = "lead_time_h_mean" )
+
+// Paired difference (same seeds) of the scenario minus S0.
+// MEASURE | name: Lead Time Diff vs S0 | folder: Simulation | format: 0.000
+Lead Time Diff vs S0 =
+CALCULATE (
+    SUM ( SimPaired[Mean Difference] ),
+    SimMetric[Metric Id] = "lead_time_h_mean",
+    SimPaired[Reference] = "S0"
+)
+
+// Paired difference (same seeds) of the scenario minus S0.
+// MEASURE | name: Empty Distance Diff vs S0 | folder: Simulation | format: #,0
+Empty Distance Diff vs S0 =
+CALCULATE (
+    SUM ( SimPaired[Mean Difference] ),
+    SimMetric[Metric Id] = "empty_distance_m_per_day",
+    SimPaired[Reference] = "S0"
+)
+
+// Paired difference (same seeds) of the scenario minus S0.
+// MEASURE | name: Sim Cost Diff vs S0 | folder: Simulation | format: $ #,0.0
+Sim Cost Diff vs S0 =
+CALCULATE (
+    SUM ( SimPaired[Mean Difference] ),
+    SimMetric[Metric Id] = "handling_cost_per_day",
+    SimPaired[Reference] = "S0"
+)
+
+// MEASURE | name: Lead Time Diff CI Low | folder: Simulation | format: 0.000
+Lead Time Diff CI Low =
+CALCULATE ( SUM ( SimPaired[Diff CI Low] ), SimMetric[Metric Id] = "lead_time_h_mean", SimPaired[Reference] = "S0" )
+
+// MEASURE | name: Lead Time Diff CI High | folder: Simulation | format: 0.000
+Lead Time Diff CI High =
+CALCULATE ( SUM ( SimPaired[Diff CI High] ), SimMetric[Metric Id] = "lead_time_h_mean", SimPaired[Reference] = "S0" )
+
+// MEASURE | name: Lead Time Diff Significant | folder: Simulation | format: @
+Lead Time Diff Significant =
+IF (
+    ISBLANK ( [Lead Time Diff vs S0] ),
+    BLANK (),
+    IF (
+        CALCULATE (
+            MAX ( SimPaired[CI Excludes Zero] ),
+            SimMetric[Metric Id] = "lead_time_h_mean",
+            SimPaired[Reference] = "S0"
+        ),
+        "Interval excludes 0",
+        "Interval includes 0"
+    )
+)
+
+// MEASURE | name: Focus Cost per Day | folder: Focus | format: $ #,0.0
+Focus Cost per Day =
+CALCULATE (
+    [Planned Cost per Day],
+    REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = [Focus Scenario]
+)
+
+// MEASURE | name: Focus Saving % | folder: Focus | format: 0.0%
+Focus Saving % =
+CALCULATE (
+    [Saving %],
+    REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = [Focus Scenario]
+)
+
+// MEASURE | name: Focus Investment | folder: Focus | format: $ #,0
+Focus Investment =
+CALCULATE (
+    [Investment],
+    REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = [Focus Scenario]
+)
+
+// MEASURE | name: Focus Department Cost | folder: Focus | format: $ #,0
+Focus Department Cost =
+CALCULATE (
+    [Department Cost],
+    REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = [Focus Scenario]
+)
+
+// MEASURE | name: Focus Project Cost | folder: Focus | format: $ #,0
+Focus Project Cost =
+CALCULATE (
+    [Project Cost],
+    REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = [Focus Scenario]
+)
+
+// MEASURE | name: Focus Saving per Year | folder: Focus | format: $ #,0
+Focus Saving per Year =
+CALCULATE (
+    [Saving per Year],
+    REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = [Focus Scenario]
+)
+
+// MEASURE | name: Focus Payback Years | folder: Focus | format: 0.0
+Focus Payback Years =
+CALCULATE (
+    [Payback Years],
+    REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = [Focus Scenario]
+)
+
+// MEASURE | name: Focus Relocated Area m2 | folder: Focus | format: #,0
+Focus Relocated Area m2 =
+CALCULATE (
+    [Relocated Area m2],
+    REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = [Focus Scenario]
+)
+
+// MEASURE | name: Focus Relocated Departments | folder: Focus | format: 0
+Focus Relocated Departments =
+CALCULATE (
+    [Relocated Departments],
+    REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = [Focus Scenario]
+)
+
+// MEASURE | name: Focus Solver Gap | folder: Focus | format: 0.0%
+Focus Solver Gap =
+CALCULATE (
+    [Solver Gap],
+    REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = [Focus Scenario]
+)
+
+// MEASURE | name: Focus Geometry Issues | folder: Focus | format: 0
+Focus Geometry Issues =
+CALCULATE (
+    [Geometry Issues],
+    REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = [Focus Scenario]
+)
+
+// MEASURE | name: Focus Throughput | folder: Focus | format: #,0.0
+Focus Throughput =
+CALCULATE (
+    [Throughput Mean],
+    REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = [Focus Scenario]
+)
+
+// MEASURE | name: Focus Lead Time h | folder: Focus | format: 0.000
+Focus Lead Time h =
+CALCULATE (
+    [Lead Time h Mean],
+    REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = [Focus Scenario]
+)
+
+// MEASURE | name: Focus Queue Time h | folder: Focus | format: 0.000
+Focus Queue Time h =
+CALCULATE (
+    [Queue Time h Mean],
+    REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = [Focus Scenario]
+)
+
+// MEASURE | name: Focus Transporter Utilization | folder: Focus | format: 0.0%
+Focus Transporter Utilization =
+CALCULATE (
+    [Transporter Utilization Mean],
+    REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = [Focus Scenario]
+)
+
+// MEASURE | name: Focus Empty Distance m | folder: Focus | format: #,0
+Focus Empty Distance m =
+CALCULATE (
+    [Empty Distance m Mean],
+    REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = [Focus Scenario]
+)
+
+// MEASURE | name: Focus Loaded m | folder: Focus | format: #,0
+Focus Loaded m =
+CALCULATE (
+    [Loaded m per Day],
+    REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = [Focus Scenario]
+)
+
+// MEASURE | name: Focus Empty m Est | folder: Focus | format: #,0
+Focus Empty m Est =
+CALCULATE (
+    [Empty m per Day Est],
+    REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = [Focus Scenario]
+)
+
+// MEASURE | name: Focus Solver Status | folder: Focus | format: @
+Focus Solver Status =
+CALCULATE (
+    SELECTEDVALUE ( Scenario[Solver Status] ),
+    REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = [Focus Scenario]
+)
+
+// MEASURE | name: Flow Cost | folder: Flow | format: $ #,0.0
+Flow Cost =
+CALCULATE (
+    SUM ( FlowCost[Flow Cost per Day] ),
+    REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = [Focus Scenario]
+)
+
+// MEASURE | name: Flow Units | folder: Flow | format: #,0
+Flow Units =
+CALCULATE (
+    SUM ( FlowCost[Units per Day] ),
+    REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = [Focus Scenario]
+)
+
+// MEASURE | name: Flow Distance m | folder: Flow | format: #,0.0
+Flow Distance m =
+CALCULATE (
+    MAX ( FlowCost[Routed Distance m] ),
+    REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = [Focus Scenario]
+)
+
+// MEASURE | name: Flow Edges | folder: Flow | format: 0
+Flow Edges =
+CALCULATE (
+    COUNTROWS ( FlowCost ),
+    REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = [Focus Scenario]
+)
+
+// Distance weighted by units per day.
+// MEASURE | name: Avg Routed Distance m | folder: Flow | format: #,0.0
+Avg Routed Distance m =
+DIVIDE (
+    CALCULATE (
+        SUMX ( FlowCost, FlowCost[Units per Day] * FlowCost[Routed Distance m] ),
+        REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = [Focus Scenario]
+    ),
+    [Flow Units]
+)
+
+// MEASURE | name: Is Focus Layout Row | folder: Layout | format: 0 | hidden: true
+Is Focus Layout Row =
+IF (
+    COUNTROWS ( FILTER ( LayoutAssignment, LayoutAssignment[Scenario Id] = [Focus Scenario] ) ) > 0,
+    1,
+    0
+)
+
+// MEASURE | name: Is Relocated | folder: Layout | format: @
+Is Relocated =
+VAR Current =
+    CALCULATE (
+        MAX ( LayoutAssignment[Slot] ),
+        REMOVEFILTERS ( LayoutAssignment[Slot] ),
+        LayoutAssignment[Scenario Id] = [Focus Scenario]
+    )
+VAR Baseline =
+    CALCULATE (
+        MAX ( LayoutAssignment[Slot] ),
+        REMOVEFILTERS ( LayoutAssignment[Slot] ),
+        LayoutAssignment[Scenario Id] = "S0"
+    )
+RETURN
+    IF ( Current <> Baseline, "Moved", "Same position" )
+
+// MEASURE | name: Focus Slot | folder: Layout | format: @
+Focus Slot =
+CALCULATE (
+    MAX ( LayoutAssignment[Slot] ),
+    REMOVEFILTERS ( LayoutAssignment[Slot] ),
+    LayoutAssignment[Scenario Id] = [Focus Scenario]
+)
+
+// MEASURE | name: Moved Cost | folder: Financial | format: $ #,0
+Moved Cost =
+IF ( [Is Relocated] = "Moved", MAX ( Department[Relocation Cost] ) )
+
+// MEASURE | name: Focus Offered Load | folder: Simulation | format: 0.00
+Focus Offered Load =
+CALCULATE (
+    SUM ( OfferedLoad[Offered Load] ),
+    REMOVEFILTERS ( Scenario ),
+    Scenario[Scenario Id] = [Focus Scenario]
+)
+
+// MEASURE | name: Is Overloaded | folder: Simulation | format: 0 | hidden: true
+Is Overloaded =
+IF ( [Focus Offered Load] >= 1, 1, 0 )

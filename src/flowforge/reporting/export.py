@@ -73,6 +73,10 @@ STAR_SCHEMA: dict[str, tuple[tuple[str, ...], dict[str, tuple[str, str]]]] = {
         ("scenario_id", "code", "message"),
         {"scenario_id": ("dim_scenario", "scenario_id")},
     ),
+    "fact_financials": (
+        ("scenario_id",),
+        {"scenario_id": ("dim_scenario", "scenario_id")},
+    ),
     "meta": (("study_hash",), {}),
 }
 
@@ -133,6 +137,7 @@ def build_star_schema(study: Study) -> dict[str, pd.DataFrame]:
                 "saving_per_day",
                 "relocated_departments",
                 "relocated_area_m2",
+                "relocated",
                 "best_bound",
                 "gap",
                 "runtime_s",
@@ -143,7 +148,7 @@ def build_star_schema(study: Study) -> dict[str, pd.DataFrame]:
         "fact_layout_assignment": t["layout_assignments"][
             ["scenario_id", "department_id", "slot_id"]
         ].copy(),
-        "fact_flow_cost": t["flow_costs"].copy(),
+        "fact_flow_cost": t["flow_costs"].assign(flow=lambda d: d["from_id"] + " > " + d["to_id"]),
         "fact_simulation_summary": summary.copy(),
         "fact_simulation_replication": long[
             ["scenario_id", "replication", "seed", "metric", "value"]
@@ -152,6 +157,7 @@ def build_star_schema(study: Study) -> dict[str, pd.DataFrame]:
         "fact_vehicle_distance": t["vehicle_distance"].copy(),
         "fact_offered_load": t["offered_load"].copy(),
         "fact_geometry_issue": t["geometry_issues"].copy(),
+        "fact_financials": t["financials"].copy(),
         "meta": pd.DataFrame(
             [
                 {

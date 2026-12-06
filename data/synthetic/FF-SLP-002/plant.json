@@ -12,6 +12,7 @@
   "name": "Synthetic electromechanical components factory",
   "obstacles": [],
   "plant_id": "PLANT-001",
+  "relocation_project_cost": 25000.0,
   "shift_duration_h": 8.0,
   "shifts_per_day": 2,
   "width_m": 80.0,

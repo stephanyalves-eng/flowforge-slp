@@ -26,7 +26,7 @@ from pydantic import (
 
 from flowforge.core.units import FOOTPRINT_AREA_TOLERANCE, GEOM_EPS_M
 
-SCHEMA_VERSION = "1.2.0"
+SCHEMA_VERSION = "1.3.0"
 
 Identifier = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")]
 Sha256Hex = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
@@ -80,6 +80,9 @@ class PlantSpec(FFModel):
     shifts_per_day: int = Field(ge=1, le=4)
     shift_duration_h: PositiveFloat
     working_days_per_month: int = Field(ge=1, le=31)
+    # one-off cost of a relocation project (engineering, project management, commissioning);
+    # incurred when at least one department moves (schema 1.3.0, fictitious)
+    relocation_project_cost: NonNegFloat | None = None
     corridors: tuple[Corridor, ...] = ()
     obstacles: tuple[Obstacle, ...] = ()
 
@@ -102,6 +105,9 @@ class Department(FFModel):
     width_m: PositiveFloat  # rectangular footprint used for geometric placement
     height_m: PositiveFloat
     fixed: bool = False  # True: cannot be moved from its baseline slot
+    # one-off cost of moving this department (dismantle, transport, reinstall, utilities),
+    # currency (schema 1.3.0, fictitious)
+    relocation_cost: NonNegFloat | None = None
 
     @model_validator(mode="after")
     def _footprint_matches_area(self) -> Department:

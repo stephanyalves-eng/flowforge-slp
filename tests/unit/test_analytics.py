@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import zipfile
 from pathlib import Path
 
@@ -48,9 +49,7 @@ def test_load_study_errors(study_dir: Path, dataset_dir: Path, tmp_path: Path) -
         load_study(tmp_path, dataset_dir)
     meta = json.loads((study_dir / META_NAME).read_text(encoding="utf-8"))
     bad = tmp_path / "bad"
-    bad.mkdir()
-    for p in study_dir.iterdir():
-        (bad / p.name).write_bytes(p.read_bytes())
+    shutil.copytree(study_dir, bad)
     meta["dataset_config_hash"] = "0" * 64
     (bad / META_NAME).write_text(json.dumps(meta), encoding="utf-8")
     with pytest.raises(ValueError, match="does not match"):
@@ -142,3 +141,9 @@ def test_report_has_disclaimer_and_all_scenarios(study: Study) -> None:
     assert DISCLAIMER in text
     for sid in study.scenario_ids:
         assert sid in text
+
+
+def test_study_carries_its_own_dataset(study_dir: Path) -> None:
+    assert (study_dir / "dataset" / "manifest.json").exists()
+    own = load_study(study_dir)  # no dataset path: read from the study folder
+    assert own.selected_scenario == "S3-K3"

@@ -18,6 +18,7 @@ from typing import Any
 import pandas as pd
 
 import flowforge
+from flowforge.analytics.financials import financials_table
 from flowforge.core.config import (
     OptimizationConfig,
     SimulationConfig,
@@ -27,6 +28,7 @@ from flowforge.core.config import (
 )
 from flowforge.core.provenance import config_hash
 from flowforge.core.schemas import FlowForgeDataset, LayoutAssignment
+from flowforge.data.export import export_dataset
 from flowforge.data.generator import generate_dataset
 from flowforge.data.ingestion import load_dataset, validate_all
 from flowforge.optimization.scenario_manager import ScenarioSet, run_scenarios
@@ -45,8 +47,10 @@ TABLES = (
     "simulation_replications",
     "simulation_summary",
     "simulation_paired",
+    "financials",
 )
 META_NAME = "study_meta.json"
+DATASET_DIR = "dataset"
 REFERENCE_SCENARIO = "S0"
 
 
@@ -135,15 +139,35 @@ def compute_study(
     progress: Callable[[str], None] | None = None,
 ) -> Study:
     """Run optimization (S0-S3) and the simulation of every scenario layout."""
-    say = progress or (lambda _msg: None)
     ds = generate_dataset(load_plant_config(plant_config))
+    opt: OptimizationConfig = load_optimization_config(optimization_config)
+    sim: SimulationConfig = load_simulation_config(simulation_config)
+    return compute_study_from(ds, opt, sim, replications, progress)
+
+
+def baseline_only(ds: FlowForgeDataset, baseline_layout_id: str = "L-S0") -> FlowForgeDataset:
+    """The dataset with only its baseline layout (scenario layouts are recomputed)."""
+    keep = tuple(a for a in ds.layouts if a.layout_id == baseline_layout_id)
+    if not keep:
+        raise ValueError(f"dataset has no baseline layout {baseline_layout_id}")
+    return ds.model_copy(update={"layouts": keep})
+
+
+def compute_study_from(
+    ds: FlowForgeDataset,
+    opt: OptimizationConfig,
+    sim: SimulationConfig,
+    replications: int | None = None,
+    progress: Callable[[str], None] | None = None,
+) -> Study:
+    """Run optimization (S0-S3) and simulation for any valid dataset with a baseline layout."""
+    say = progress or (lambda _msg: None)
+    ds = baseline_only(ds)
     report = validate_all(ds)
     if report.errors:
         raise ValueError(
             "dataset validation failed: " + "; ".join(i.message for i in report.errors)
         )
-    opt: OptimizationConfig = load_optimization_config(optimization_config)
-    sim: SimulationConfig = load_simulation_config(simulation_config)
     if replications is not None:
         sim = sim.model_copy(update={"replications": replications})
 
@@ -207,8 +231,9 @@ def compute_study(
             for d, v in per.items()
         ]
     )
+    tables_scen = _scenario_table(sset, selected)
     tables = {
-        "scenarios": _scenario_table(sset, selected),
+        "scenarios": tables_scen,
         "layout_assignments": la,
         "geometry_issues": issues,
         "flow_costs": _flow_cost_table(ds, sset),
@@ -217,6 +242,7 @@ def compute_study(
         "simulation_replications": out.replications,
         "simulation_summary": out.summary,
         "simulation_paired": out.paired,
+        "financials": financials_table(ds, tables_scen),
     }
     meta: dict[str, Any] = {
         "dataset_id": ds.provenance.dataset_id,
@@ -244,6 +270,7 @@ def write_study(study: Study, out_dir: Path) -> Path:
     for name, df in study.tables.items():
         df.to_csv(out_dir / f"{name}.csv", index=False, lineterminator="\n")
         df.to_parquet(out_dir / f"{name}.parquet", index=False)
+    export_dataset(study.dataset, out_dir / DATASET_DIR)  # the study carries its own dataset
     path = out_dir / META_NAME
     path.write_text(json.dumps(study.meta, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return path
@@ -261,7 +288,10 @@ def load_study(study_dir: Path, dataset_dir: Path | None = None) -> Study:
         if not p.exists():
             raise FileNotFoundError(f"study table missing: {p.name}")
         tables[name] = pd.read_parquet(p)
-    base_dir = dataset_dir or study_dir.parents[1] / "synthetic" / str(meta["dataset_id"])
+    own = study_dir / DATASET_DIR
+    base_dir = dataset_dir or (
+        own if own.exists() else study_dir.parents[1] / "synthetic" / str(meta["dataset_id"])
+    )
     ds = load_dataset(base_dir)
     if ds.provenance.config_hash != meta["dataset_config_hash"]:
         raise ValueError(

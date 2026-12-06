@@ -1,0 +1,177 @@
+# FlowForge SLP: Power BI semantic model specification.
+#
+# Source of the generated Power Query scripts (build_powerquery.py) and TMDL (build_tmdl.py).
+# Every table loads one CSV written by `python scripts/export_dashboard.py` into
+# dashboards/exports/ff-slp-002 (the star schema of docs/powerbi-spec.md). Same generator set as the
+# P1 and P4 reports (SDL standard layout); only the tables, measures and pages change.
+#
+# Star schema: dimensions Scenario, Department, SimMetric; facts ScenarioResult, Financials,
+# FlowCost, LayoutAssignment, OfferedLoad, VehicleDistance, SimSummary, SimPaired. Meta is a
+# one-row table. All relationships many-to-one, single direction. All data is SYNTHETIC.
+model:
+  name: FlowForge SLP
+  culture: en-US
+  data_root_parameter: DataRoot      # absolute folder of the exported CSVs
+  measures_table: _Measures
+  synthetic_notice: "SYNTHETIC (fictitious) data from FlowForge SLP."
+
+tables:
+  - name: Scenario
+    kind: dimension
+    file: dim_scenario
+    columns:
+      - {source: scenario_id,       name: Scenario Id,       type: text, key: true}
+      - {source: layout_id,         name: Layout Id,         type: text, hidden: true}
+      - {source: description,       name: Description,       type: text}
+      - {source: method,            name: Method,            type: text}
+      - {source: status,            name: Solver Status,     type: text}
+      - {source: optimality_claim,  name: Optimality Claim,  type: text}
+      - {source: selected,          name: Selected S3,       type: bool}
+
+  - name: Department
+    kind: dimension
+    file: dim_department
+    columns:
+      - {source: department_id,     name: Department Id,     type: text, key: true}
+      - {source: name,              name: Department,        type: text}
+      - {source: area_m2,           name: Area m2,           type: decimal}
+      - {source: fixed,             name: Fixed Position,    type: bool}
+      - {source: relocation_cost,   name: Relocation Cost,   type: decimal}
+
+  - name: SimMetric
+    kind: dimension
+    file: dim_sim_metric
+    columns:
+      - {source: metric,            name: Metric Id,         type: text, key: true}
+      - {source: unit,              name: Unit,              type: text}
+      - {source: department_id,     name: Metric Department, type: text, hidden: true}
+      - {source: base_metric,       name: Base Metric,       type: text}
+
+  - name: ScenarioResult
+    kind: fact
+    file: fact_scenario_result
+    grain: scenario
+    columns:
+      - {source: scenario_id,           name: Scenario Id,        type: text, hidden: true}
+      - {source: handling_cost_per_day, name: Cost per Day,       type: decimal}
+      - {source: relative_to_baseline,  name: Relative to Baseline, type: decimal}
+      - {source: saving_per_day,        name: Saving per Day,     type: decimal}
+      - {source: relocated_departments, name: Relocated Departments, type: int}
+      - {source: relocated_area_m2,     name: Relocated Area m2,  type: decimal}
+      - {source: relocated,             name: Relocated List,     type: text}
+      - {source: gap,                   name: Solver Gap,         type: decimal}
+      - {source: geometry_issues,       name: Geometry Issues,    type: int}
+      - {source: feasible,              name: Feasible,           type: bool}
+
+  - name: Financials
+    kind: fact
+    file: fact_financials
+    grain: scenario
+    columns:
+      - {source: scenario_id,       name: Scenario Id,       type: text, hidden: true}
+      - {source: departments_moved, name: Departments Moved, type: int}
+      - {source: department_cost,   name: Department Cost,  type: decimal}
+      - {source: project_cost,      name: Project Cost,      type: decimal}
+      - {source: investment,        name: Investment,        type: decimal}
+      - {source: saving_per_year,   name: Saving per Year,   type: decimal}
+      - {source: payback_years,     name: Payback Years,     type: decimal}
+
+  - name: FlowCost
+    kind: fact
+    file: fact_flow_cost
+    grain: scenario x flow edge
+    columns:
+      - {source: scenario_id,           name: Scenario Id,       type: text, hidden: true}
+      - {source: from_id,               name: From Department,   type: text}
+      - {source: to_id,                 name: To Department,     type: text}
+      - {source: flow,                  name: Flow,              type: text}
+      - {source: units_per_day,         name: Units per Day,     type: decimal}
+      - {source: trips_per_day,         name: Trips per Day,     type: decimal}
+      - {source: routed_distance_m,     name: Routed Distance m, type: decimal}
+      - {source: handling_cost_per_day, name: Flow Cost per Day, type: decimal}
+
+  - name: LayoutAssignment
+    kind: fact
+    file: fact_layout_assignment
+    grain: scenario x department
+    columns:
+      - {source: scenario_id,    name: Scenario Id,    type: text, hidden: true}
+      - {source: department_id,  name: Department Id,  type: text, hidden: true}
+      - {source: slot_id,        name: Slot,           type: text}
+
+  - name: OfferedLoad
+    kind: fact
+    file: fact_offered_load
+    grain: scenario x department
+    columns:
+      - {source: scenario_id,    name: Scenario Id,    type: text, hidden: true}
+      - {source: department_id,  name: Department Id,  type: text, hidden: true}
+      - {source: offered_load,   name: Offered Load,   type: decimal}
+
+  - name: VehicleDistance
+    kind: fact
+    file: fact_vehicle_distance
+    grain: scenario
+    columns:
+      - {source: scenario_id,                name: Scenario Id,          type: text, hidden: true}
+      - {source: loaded_m_per_day_planned,   name: Loaded m per Day,     type: decimal}
+      - {source: empty_m_per_day_estimated,  name: Empty m per Day Est,  type: decimal}
+      - {source: total_m_per_day_estimated,  name: Total m per Day Est,  type: decimal}
+
+  - name: SimSummary
+    kind: fact
+    file: fact_simulation_summary
+    grain: scenario x metric
+    columns:
+      - {source: scenario_id,     name: Scenario Id,     type: text, hidden: true}
+      - {source: metric,          name: Metric Id,       type: text, hidden: true}
+      - {source: n,               name: Replications,    type: int}
+      - {source: mean,            name: Mean,            type: decimal}
+      - {source: ci_low,          name: CI Low,          type: decimal}
+      - {source: ci_high,         name: CI High,         type: decimal}
+      - {source: rel_half_width,  name: Relative Half Width, type: decimal}
+
+  - name: SimPaired
+    kind: fact
+    file: fact_simulation_paired
+    grain: scenario x reference x metric
+    columns:
+      - {source: scenario_id,       name: Scenario Id,    type: text, hidden: true}
+      - {source: reference,         name: Reference,      type: text}
+      - {source: metric,            name: Metric Id,      type: text, hidden: true}
+      - {source: mean_diff,         name: Mean Difference, type: decimal}
+      - {source: ci_low,            name: Diff CI Low,    type: decimal}
+      - {source: ci_high,           name: Diff CI High,   type: decimal}
+      - {source: ci_excludes_zero,  name: CI Excludes Zero, type: bool}
+
+  - name: Meta
+    kind: helper
+    file: meta
+    grain: one row per study
+    columns:
+      - {source: study_hash,        name: Study Hash,     type: text}
+      - {source: dataset_id,        name: Dataset Id,     type: text}
+      - {source: replications,      name: Study Replications, type: int}
+      - {source: confidence_level,  name: Confidence Level, type: decimal}
+      - {source: selected_s3,       name: Selected S3 Id, type: text}
+
+parameters: []
+
+# from (many side) -> to (one side). All single-direction, many-to-one.
+relationships:
+  - {from: ScenarioResult.Scenario Id,    to: Scenario.Scenario Id}
+  - {from: Financials.Scenario Id,        to: Scenario.Scenario Id}
+  - {from: FlowCost.Scenario Id,          to: Scenario.Scenario Id}
+  - {from: LayoutAssignment.Scenario Id,  to: Scenario.Scenario Id}
+  - {from: LayoutAssignment.Department Id, to: Department.Department Id}
+  - {from: OfferedLoad.Scenario Id,       to: Scenario.Scenario Id}
+  - {from: OfferedLoad.Department Id,     to: Department.Department Id}
+  - {from: VehicleDistance.Scenario Id,   to: Scenario.Scenario Id}
+  - {from: SimSummary.Scenario Id,        to: Scenario.Scenario Id}
+  - {from: SimSummary.Metric Id,          to: SimMetric.Metric Id}
+  - {from: SimPaired.Scenario Id,         to: Scenario.Scenario Id}
+  - {from: SimPaired.Metric Id,           to: SimMetric.Metric Id}
+
+hierarchies: []
+
+excluded_sources: [fact_simulation_replication, fact_geometry_issue, dim_slot, dim_product, dim_kpi]
