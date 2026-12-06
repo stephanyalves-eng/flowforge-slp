@@ -45,5 +45,5 @@ Claude Code: architecture, data, SLP, SimPy, Streamlit, docs. Codex: CRAFT/CP-SA
 regression and audit. Use separate branches/tasks with non-overlapping files.
 
 ## Scope status
-Phases 1-5 done (foundation, SLP engine, optimization, SimPy simulation with replications and CRN, Streamlit app, analytics and Power BI export).
-QA and publication (Phase 6) is NOT started; do not add it unless the task explicitly says so (see roadmap in the blueprint).
+Phases 1-6 done (foundation, SLP engine, optimization, SimPy simulation with replications and CRN, Streamlit app, analytics, Power BI report and export, release audit and case study).
+The v1.0 tag and GitHub release are NOT created; the project owner decides when to publish (see `docs/audit-report.md`, `CHANGELOG.md`).

@@ -3,6 +3,7 @@
 > **SYNTHETIC (fictitious) data**, seed 20261122. The objective is the handling cost per day computed
 > from the dataset (flows, cost per unit-metre, routed distances). No weights, prices or horizons
 > are used (see `docs/parameter-audit.md`). Numbers come from `scripts/run_optimization.py`.
+> Relocation prices (schema 1.3.0) enter only the investment and payback figures of `docs/case-study.md`, never the objective.
 
 ## Scenarios and the relocation/cost frontier
 

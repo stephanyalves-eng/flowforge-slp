@@ -24,6 +24,7 @@ Quality gates: `uv run ruff check .`, `uv run ruff format --check .`, `uv run my
 - [Architecture](docs/architecture.md)
 - [Data dictionary](docs/data-dictionary.md)
 - [Mathematical model](docs/mathematical-model.md) · [Methodology](docs/methodology.md) · [Limitations](docs/limitations.md)
+- [Audit report](docs/audit-report.md) · [Case study](docs/case-study.md) · [Changelog](CHANGELOG.md)
 - [Dependency licenses](docs/licenses.md) · [Decision log](docs/decisions.md)
 - Strategy: [Technical Blueprint](FlowForge_SLP_Technical_Blueprint.md)
 
