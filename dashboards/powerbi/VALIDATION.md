@@ -1,6 +1,6 @@
 # Validation: expected values
 
-Python reference computed from `dashboards/exports/ff-slp-002` (study S3-K3 in focus, 30 replications). With no slicer selected, each measure in Power BI Desktop must show the value below. The DAX itself could not be run in this environment (no Power BI Desktop); open the report, refresh, and compare.
+Python reference computed from `dashboards/exports/ff-slp-002` (study S3-K3 in focus, 30 replications). With no slicer selected, each measure in Power BI Desktop must show the value below. The DAX was run in Power BI Desktop against the generated model (2026-12-06) and the Focus and transit-time measures below matched these values; after any rebuild, refresh the report and compare again.
 
 | Measure | Expected |
 |---|---|
