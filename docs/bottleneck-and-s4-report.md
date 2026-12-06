@@ -19,11 +19,11 @@ One machine is added at a time to the most loaded department until every offered
 
 | Step | Added | Max offered load | Throughput un/day | Lead time h | Queue time h | Batches left |
 |---:|---|---:|---|---|---|---|
-| 0 | none | 1.28 | 842.2 [835.1, 849.2] | 27.1 | 21.0 | 90 |
-| 1 | D05 | 1.11 | 873.8 [869.6, 878.0] | 23.4 | 17.2 | 72 |
-| 2 | D06 | 0.88 | 967.2 [951.4, 983.1] | 8.7 [8.3, 9.0] | 2.5 | 17 |
+| 0 | none | 1.28 | 842.3 [835.3, 849.3] | 27.1 | 21.0 | 90 |
+| 1 | D05 | 1.11 | 873.7 [869.5, 877.9] | 23.4 | 17.2 | 72 |
+| 2 | D06 | 0.88 | 967.3 [951.4, 983.2] | 8.7 [8.3, 9.0] | 2.5 | 17 |
 
-Two hypothetical machines (one at D05, one at D06) are the minimum that makes the plant stable. Throughput then reaches 97% of demand and lead time falls from 27.1 h to 8.7 h. Layout S2 vs S0 at step 2: throughput and queue time not distinguishable (CI includes 0); lead time shorter by 0.014 h [0.010, 0.019] (about 50 s, 0.2%) and transporter utilization lower by 1.3 points (shorter loaded legs, partly offset by longer empty repositioning); handling cost per day lower by 331.6 [326.0, 337.2] (S0 693.8, S2 362.2). Handling cost rises with capacity because more batches reach the later departments.
+Two hypothetical machines (one at D05, one at D06) are the minimum that makes the plant stable. Throughput then reaches 97% of demand and lead time falls from 27.1 h to 8.7 h. Layout S2 vs S0 at step 2: throughput and queue time not distinguishable (CI includes 0); lead time shorter by 0.019 h [0.013, 0.024] (about 70 s, 0.2%) and transporter utilization lower by 1.7 points (shorter loaded legs, partly offset by longer empty repositioning); handling cost per day lower by 331.6 [326.0, 337.2] (S0 693.8, S2 362.2). Handling cost rises with capacity because more batches reach the later departments.
 
 ## B. S4: demand sensitivity (scenarios declared in the data)
 The only demand uncertainty in the data is each family's `demand_per_day_range`. S4 uses exactly those bounds: all products low, all high, and one family at a bound with the rest nominal.
@@ -43,10 +43,10 @@ Simulated at as-is capacity (S0, 95% CI):
 | Scenario | Max offered load | Throughput un/day | Lead time h | Batches left |
 |---|---:|---|---|---|
 | ALL_LOW | 1.00 | 754.4 [743.5, 765.3] | 13.6 | 23 |
-| ALL_HIGH | 1.55 | 861.4 [857.4, 865.4] | 46.4 | 211 |
-| FAM-CONTROL_HIGH | 1.30 | 845.1 [839.0, 851.3] | 28.0 | 96 |
-| FAM-HOUSING_HIGH | 1.34 | 861.1 [856.6, 865.7] | 32.4 | 119 |
-| FAM-SENSOR_HIGH | 1.47 | 856.1 [851.6, 860.5] | 40.3 | 168 |
+| ALL_HIGH | 1.55 | 861.5 [857.4, 865.6] | 46.3 | 211 |
+| FAM-CONTROL_HIGH | 1.30 | 845.0 [838.9, 851.2] | 28.0 | 96 |
+| FAM-HOUSING_HIGH | 1.34 | 861.1 [856.6, 865.6] | 32.5 | 119 |
+| FAM-SENSOR_HIGH | 1.47 | 856.1 [851.7, 860.5] | 40.3 | 168 |
 
 Even the lowest declared demand leaves D05 at about 1.00, the edge of stability, and every other scenario is above 1, so the current capacity is at or beyond its limit across the whole declared demand range. Throughput saturates at roughly 860 units/day, which is the D05 capacity.
 

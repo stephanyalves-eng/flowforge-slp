@@ -646,8 +646,9 @@ def test_unknown_policies_are_rejected(tiny_dataset: FlowForgeDataset) -> None:
 
 def test_nearest_dispatch_reduces_empty_distance(dataset_expanded: FlowForgeDataset) -> None:
     c = cfg(replications=1)
-    base = build_sim_inputs(dataset_expanded, "L-S0", c)
-    near = build_sim_inputs(dataset_expanded, "L-S0", c, options=SimOptions(dispatch="nearest"))
+    base = build_sim_inputs(dataset_expanded, "L-S0", c, options=SimOptions(dispatch="first_idle"))
+    near = build_sim_inputs(dataset_expanded, "L-S0", c)  # default policy is nearest
+    assert near.options.dispatch == "nearest" and near.options.parking == "stay"
     seeds = (1, 2, 3, 4)
     first = np.mean(
         [simulate_replication(base, c, s).metrics["empty_distance_m_per_day"] for s in seeds]

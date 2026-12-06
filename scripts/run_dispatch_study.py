@@ -44,7 +44,7 @@ POLICIES = {
     "first_idle/home": SimOptions(dispatch="first_idle", parking="home"),
     "nearest/home": SimOptions(dispatch="nearest", parking="home"),
 }
-REFERENCE = "first_idle/stay"
+REFERENCE = "nearest/stay"  # the default policy
 
 
 def f(x: float, nd: int = 3) -> str:

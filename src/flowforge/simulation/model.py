@@ -54,7 +54,7 @@ class SimOptions:
     """Optional what-if switches. All defaults mean 'only what the data contains'."""
 
     process_time_cv: float = 0.0  # gamma CV of process time; 0 = deterministic (data)
-    dispatch: str = "first_idle"  # "first_idle" or "nearest" (idle vehicle closest to the pickup)
+    dispatch: str = "nearest"  # "nearest" (shortest empty leg) or "first_idle"
     parking: str = "stay"  # "stay" where the last drop-off was, or "home" (waiting point)
     transport_speed_m_s: float | None = None  # None: use the dataset's transporter speed
     load_unload_min: float | None = None  # None: use the dataset's value
