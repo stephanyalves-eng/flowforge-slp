@@ -45,3 +45,10 @@ def test_star_schema_has_financials_and_flow(study_dir: Path) -> None:
     assert "flow" in tables["fact_flow_cost"].columns
     assert "relocated" in tables["fact_scenario_result"].columns
     assert isinstance(fin, pd.DataFrame)
+
+
+def test_measures_do_not_use_a_measure_as_a_filter_shortcut() -> None:
+    """`Column = [Measure]` as a CALCULATE filter is rejected by Power BI; use a VAR."""
+    text = (PBI / "dax" / "measures.dax").read_text(encoding="utf-8")
+    assert "= [Focus Scenario]" not in text.replace("= [Focus Scenario]\n", "")
+    assert "MAX ( SimPaired[CI Excludes Zero] )" not in text

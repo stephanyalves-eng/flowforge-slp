@@ -216,10 +216,11 @@ IF (
     BLANK (),
     IF (
         CALCULATE (
-            MAX ( SimPaired[CI Excludes Zero] ),
+            COUNTROWS ( SimPaired ),
+            SimPaired[CI Excludes Zero] = TRUE (),
             SimMetric[Metric Id] = "lead_time_h_mean",
             SimPaired[Reference] = "S0"
-        ),
+        ) > 0,
         "Interval excludes 0",
         "Interval includes 0"
     )
@@ -227,215 +228,266 @@ IF (
 
 // MEASURE | name: Focus Cost per Day | folder: Focus | format: $ #,0.0
 Focus Cost per Day =
+VAR __f = [Focus Scenario]
+RETURN
 CALCULATE (
     [Planned Cost per Day],
     REMOVEFILTERS ( Scenario ),
-    Scenario[Scenario Id] = [Focus Scenario]
+    Scenario[Scenario Id] = __f
 )
 
 // MEASURE | name: Focus Saving % | folder: Focus | format: 0.0%
 Focus Saving % =
+VAR __f = [Focus Scenario]
+RETURN
 CALCULATE (
     [Saving %],
     REMOVEFILTERS ( Scenario ),
-    Scenario[Scenario Id] = [Focus Scenario]
+    Scenario[Scenario Id] = __f
 )
 
 // MEASURE | name: Focus Investment | folder: Focus | format: $ #,0
 Focus Investment =
+VAR __f = [Focus Scenario]
+RETURN
 CALCULATE (
     [Investment],
     REMOVEFILTERS ( Scenario ),
-    Scenario[Scenario Id] = [Focus Scenario]
+    Scenario[Scenario Id] = __f
 )
 
 // MEASURE | name: Focus Department Cost | folder: Focus | format: $ #,0
 Focus Department Cost =
+VAR __f = [Focus Scenario]
+RETURN
 CALCULATE (
     [Department Cost],
     REMOVEFILTERS ( Scenario ),
-    Scenario[Scenario Id] = [Focus Scenario]
+    Scenario[Scenario Id] = __f
 )
 
 // MEASURE | name: Focus Project Cost | folder: Focus | format: $ #,0
 Focus Project Cost =
+VAR __f = [Focus Scenario]
+RETURN
 CALCULATE (
     [Project Cost],
     REMOVEFILTERS ( Scenario ),
-    Scenario[Scenario Id] = [Focus Scenario]
+    Scenario[Scenario Id] = __f
 )
 
 // MEASURE | name: Focus Saving per Year | folder: Focus | format: $ #,0
 Focus Saving per Year =
+VAR __f = [Focus Scenario]
+RETURN
 CALCULATE (
     [Saving per Year],
     REMOVEFILTERS ( Scenario ),
-    Scenario[Scenario Id] = [Focus Scenario]
+    Scenario[Scenario Id] = __f
 )
 
 // MEASURE | name: Focus Payback Years | folder: Focus | format: 0.0
 Focus Payback Years =
+VAR __f = [Focus Scenario]
+RETURN
 CALCULATE (
     [Payback Years],
     REMOVEFILTERS ( Scenario ),
-    Scenario[Scenario Id] = [Focus Scenario]
+    Scenario[Scenario Id] = __f
 )
 
 // MEASURE | name: Focus Relocated Area m2 | folder: Focus | format: #,0
 Focus Relocated Area m2 =
+VAR __f = [Focus Scenario]
+RETURN
 CALCULATE (
     [Relocated Area m2],
     REMOVEFILTERS ( Scenario ),
-    Scenario[Scenario Id] = [Focus Scenario]
+    Scenario[Scenario Id] = __f
 )
 
 // MEASURE | name: Focus Relocated Departments | folder: Focus | format: 0
 Focus Relocated Departments =
+VAR __f = [Focus Scenario]
+RETURN
 CALCULATE (
     [Relocated Departments],
     REMOVEFILTERS ( Scenario ),
-    Scenario[Scenario Id] = [Focus Scenario]
+    Scenario[Scenario Id] = __f
 )
 
 // MEASURE | name: Focus Solver Gap | folder: Focus | format: 0.0%
 Focus Solver Gap =
+VAR __f = [Focus Scenario]
+RETURN
 CALCULATE (
     [Solver Gap],
     REMOVEFILTERS ( Scenario ),
-    Scenario[Scenario Id] = [Focus Scenario]
+    Scenario[Scenario Id] = __f
 )
 
 // MEASURE | name: Focus Geometry Issues | folder: Focus | format: 0
 Focus Geometry Issues =
+VAR __f = [Focus Scenario]
+RETURN
 CALCULATE (
     [Geometry Issues],
     REMOVEFILTERS ( Scenario ),
-    Scenario[Scenario Id] = [Focus Scenario]
+    Scenario[Scenario Id] = __f
 )
 
 // MEASURE | name: Focus Throughput | folder: Focus | format: #,0.0
 Focus Throughput =
+VAR __f = [Focus Scenario]
+RETURN
 CALCULATE (
     [Throughput Mean],
     REMOVEFILTERS ( Scenario ),
-    Scenario[Scenario Id] = [Focus Scenario]
+    Scenario[Scenario Id] = __f
 )
 
 // MEASURE | name: Focus Lead Time h | folder: Focus | format: 0.000
 Focus Lead Time h =
+VAR __f = [Focus Scenario]
+RETURN
 CALCULATE (
     [Lead Time h Mean],
     REMOVEFILTERS ( Scenario ),
-    Scenario[Scenario Id] = [Focus Scenario]
+    Scenario[Scenario Id] = __f
 )
 
 // MEASURE | name: Focus Queue Time h | folder: Focus | format: 0.000
 Focus Queue Time h =
+VAR __f = [Focus Scenario]
+RETURN
 CALCULATE (
     [Queue Time h Mean],
     REMOVEFILTERS ( Scenario ),
-    Scenario[Scenario Id] = [Focus Scenario]
+    Scenario[Scenario Id] = __f
 )
 
 // MEASURE | name: Focus Transporter Utilization | folder: Focus | format: 0.0%
 Focus Transporter Utilization =
+VAR __f = [Focus Scenario]
+RETURN
 CALCULATE (
     [Transporter Utilization Mean],
     REMOVEFILTERS ( Scenario ),
-    Scenario[Scenario Id] = [Focus Scenario]
+    Scenario[Scenario Id] = __f
 )
 
 // MEASURE | name: Focus Empty Distance m | folder: Focus | format: #,0
 Focus Empty Distance m =
+VAR __f = [Focus Scenario]
+RETURN
 CALCULATE (
     [Empty Distance m Mean],
     REMOVEFILTERS ( Scenario ),
-    Scenario[Scenario Id] = [Focus Scenario]
+    Scenario[Scenario Id] = __f
 )
 
 // MEASURE | name: Focus Loaded m | folder: Focus | format: #,0
 Focus Loaded m =
+VAR __f = [Focus Scenario]
+RETURN
 CALCULATE (
     [Loaded m per Day],
     REMOVEFILTERS ( Scenario ),
-    Scenario[Scenario Id] = [Focus Scenario]
+    Scenario[Scenario Id] = __f
 )
 
 // MEASURE | name: Focus Empty m Est | folder: Focus | format: #,0
 Focus Empty m Est =
+VAR __f = [Focus Scenario]
+RETURN
 CALCULATE (
     [Empty m per Day Est],
     REMOVEFILTERS ( Scenario ),
-    Scenario[Scenario Id] = [Focus Scenario]
+    Scenario[Scenario Id] = __f
 )
 
 // MEASURE | name: Focus Solver Status | folder: Focus | format: @
 Focus Solver Status =
+VAR __f = [Focus Scenario]
+RETURN
 CALCULATE (
     SELECTEDVALUE ( Scenario[Solver Status] ),
     REMOVEFILTERS ( Scenario ),
-    Scenario[Scenario Id] = [Focus Scenario]
+    Scenario[Scenario Id] = __f
 )
 
 // MEASURE | name: Flow Cost | folder: Flow | format: $ #,0.0
 Flow Cost =
+VAR __f = [Focus Scenario]
+RETURN
 CALCULATE (
     SUM ( FlowCost[Flow Cost per Day] ),
     REMOVEFILTERS ( Scenario ),
-    Scenario[Scenario Id] = [Focus Scenario]
+    Scenario[Scenario Id] = __f
 )
 
 // MEASURE | name: Flow Units | folder: Flow | format: #,0
 Flow Units =
+VAR __f = [Focus Scenario]
+RETURN
 CALCULATE (
     SUM ( FlowCost[Units per Day] ),
     REMOVEFILTERS ( Scenario ),
-    Scenario[Scenario Id] = [Focus Scenario]
+    Scenario[Scenario Id] = __f
 )
 
 // MEASURE | name: Flow Distance m | folder: Flow | format: #,0.0
 Flow Distance m =
+VAR __f = [Focus Scenario]
+RETURN
 CALCULATE (
     MAX ( FlowCost[Routed Distance m] ),
     REMOVEFILTERS ( Scenario ),
-    Scenario[Scenario Id] = [Focus Scenario]
+    Scenario[Scenario Id] = __f
 )
 
 // MEASURE | name: Flow Edges | folder: Flow | format: 0
 Flow Edges =
+VAR __f = [Focus Scenario]
+RETURN
 CALCULATE (
     COUNTROWS ( FlowCost ),
     REMOVEFILTERS ( Scenario ),
-    Scenario[Scenario Id] = [Focus Scenario]
+    Scenario[Scenario Id] = __f
 )
 
 // Distance weighted by units per day.
 // MEASURE | name: Avg Routed Distance m | folder: Flow | format: #,0.0
 Avg Routed Distance m =
+VAR __f = [Focus Scenario]
+RETURN
 DIVIDE (
     CALCULATE (
         SUMX ( FlowCost, FlowCost[Units per Day] * FlowCost[Routed Distance m] ),
         REMOVEFILTERS ( Scenario ),
-    Scenario[Scenario Id] = [Focus Scenario]
+    Scenario[Scenario Id] = __f
     ),
     [Flow Units]
 )
 
 // MEASURE | name: Is Focus Layout Row | folder: Layout | format: 0 | hidden: true
 Is Focus Layout Row =
+VAR __f = [Focus Scenario]
+RETURN
 IF (
-    COUNTROWS ( FILTER ( LayoutAssignment, LayoutAssignment[Scenario Id] = [Focus Scenario] ) ) > 0,
+    COUNTROWS ( FILTER ( LayoutAssignment, LayoutAssignment[Scenario Id] = __f ) ) > 0,
     1,
     0
 )
 
 // MEASURE | name: Is Relocated | folder: Layout | format: @
 Is Relocated =
+VAR __f = [Focus Scenario]
 VAR Current =
     CALCULATE (
         MAX ( LayoutAssignment[Slot] ),
         REMOVEFILTERS ( LayoutAssignment[Slot] ),
-        LayoutAssignment[Scenario Id] = [Focus Scenario]
+        LayoutAssignment[Scenario Id] = __f
     )
 VAR Baseline =
     CALCULATE (
@@ -448,10 +500,12 @@ RETURN
 
 // MEASURE | name: Focus Slot | folder: Layout | format: @
 Focus Slot =
+VAR __f = [Focus Scenario]
+RETURN
 CALCULATE (
     MAX ( LayoutAssignment[Slot] ),
     REMOVEFILTERS ( LayoutAssignment[Slot] ),
-    LayoutAssignment[Scenario Id] = [Focus Scenario]
+    LayoutAssignment[Scenario Id] = __f
 )
 
 // MEASURE | name: Moved Cost | folder: Financial | format: $ #,0
@@ -460,10 +514,12 @@ IF ( [Is Relocated] = "Moved", MAX ( Department[Relocation Cost] ) )
 
 // MEASURE | name: Focus Offered Load | folder: Simulation | format: 0.00
 Focus Offered Load =
+VAR __f = [Focus Scenario]
+RETURN
 CALCULATE (
     SUM ( OfferedLoad[Offered Load] ),
     REMOVEFILTERS ( Scenario ),
-    Scenario[Scenario Id] = [Focus Scenario]
+    Scenario[Scenario Id] = __f
 )
 
 // MEASURE | name: Is Overloaded | folder: Simulation | format: 0 | hidden: true
