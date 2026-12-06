@@ -25,6 +25,27 @@ def measures() -> set[str]:
     return {m.strip() for m in re.findall(r"^// MEASURE \| name: ([^|]+?) \|", text, flags=re.M)}
 
 
+KNOWN_KEYS = {
+    "id",
+    "type",
+    "title",
+    "text",
+    "heading",
+    "columns",
+    "measures",
+    "pos",
+    "alt",
+    "mode",
+    "top_n",
+    "order_by",
+    "tooltip_measures",
+    "visual_filter",
+    "sort_column",
+    "zero_baseline",
+    "color_measure",
+}
+
+
 def check(export: Path = EXPORT) -> list[str]:
     spec = yaml.safe_load((HERE / "model" / "model_spec.yaml").read_text(encoding="utf-8"))
     pages = yaml.safe_load((HERE / "report" / "pages.yaml").read_text(encoding="utf-8"))
@@ -51,6 +72,9 @@ def check(export: Path = EXPORT) -> list[str]:
     for page in pages["pages"]:
         for v in page["visuals"]:
             where = f"{page['id']}/{v['id']}"
+            stray = set(v) - KNOWN_KEYS
+            if stray:  # a comma inside an unquoted flow-mapping value splits it into stray keys
+                problems.append(f"{where}: unknown keys {sorted(stray)} (comma in a title?)")
             x, y, w, h = v["pos"]
             if x < 0 or y < 0 or x + w > cw or y + h > ch:
                 problems.append(f"{where}: outside the canvas")

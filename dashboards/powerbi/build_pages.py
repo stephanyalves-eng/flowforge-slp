@@ -519,6 +519,8 @@ def visual_json(
                 "selector": {"data": [{"dataViewWildcard": {"matchingOption": 1}}]},
             }
         ]
+    if kind == "scatterChart":  # name every point with its category (the scenario id)
+        objects["categoryLabels"] = [{"properties": {"show": _lit(True), "fontSize": _lit(9)}}]
     if kind == "hundredPercentStackedBarChart":
         objects["categoryAxis"] = [
             {"properties": {"showAxisTitle": _lit(False), "fontSize": _lit(9)}}

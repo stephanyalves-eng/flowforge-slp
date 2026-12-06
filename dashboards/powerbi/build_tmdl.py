@@ -309,6 +309,13 @@ def build(project: Path, data_root: str) -> list[Path]:
         files[defn / "tables" / f"{t['name']}.tmdl"] = table_file(t)
     for p in params:
         files[defn / "tables" / f"{p['name']}.tmdl"] = parameter_file(p)
+    keep = set(files)
+    for root in (project / f"{NAME}.Report" / "definition", defn):  # drop stale generated files
+        for old in sorted(root.rglob("*"), reverse=True) if root.exists() else []:
+            if old.is_file() and old not in keep:
+                old.unlink()
+            elif old.is_dir() and not any(old.iterdir()):
+                old.rmdir()
     for path, text in files.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         if isinstance(text, bytes):  # registered images (PNG)

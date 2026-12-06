@@ -190,14 +190,13 @@ HOME_KPIS = [  # (card title, measure, alt text)
         "Mean simulated lead time of the selected S3 point",
     ),
 ]
-NL = chr(10)
 CARDS = [  # (target page, icon, title, description)
-    ("exec", "chart", "Executive" + NL + "Overview", "Cost, saving, payback, frontier."),
-    ("flow", "layers", "Material" + NL + "Flow", "Flows, distances, vehicle metres."),
-    ("layout", "grid", "Layout" + NL + "Performance", "What moves, solver status, load."),
-    ("sim", "calendar", "Simulation" + NL + "Results", "Means, intervals, paired differences."),
-    ("fin", "shield", "Financial" + NL + "Impact", "Investment and simple payback."),
-    ("meth", "info", "Methodology" + NL + "& Data", "Definitions, premises, limitations."),
+    ("exec", "chart", "Executive Overview", "Cost, saving, payback, frontier."),
+    ("flow", "layers", "Material Flow", "Flows, distances, vehicle metres."),
+    ("layout", "grid", "Layout Performance", "What moves, solver status, load."),
+    ("sim", "calendar", "Simulation Results", "Means, intervals, paired differences."),
+    ("fin", "shield", "Financial Impact", "Investment and simple payback."),
+    ("meth", "info", "Methodology & Data", "Definitions, premises, limitations."),
 ]
 
 
@@ -254,9 +253,9 @@ def home_page() -> dict:
         _spec(
             "h_hero_title",
             "rich",
-            [20, 406, 660, 54],
+            [20, 404, 660, 40],
             paras=[
-                [_t("Which layout should we build, and does it pay back?", SERIF, "24pt", FOREST)]
+                [_t("Which layout should we build, and does it pay back?", SERIF, "20pt", FOREST)]
             ],
         )
     )
@@ -264,12 +263,12 @@ def home_page() -> dict:
         _spec(
             "h_hero_text",
             "rich",
-            [690, 408, 570, 54],
+            [690, 404, 570, 40],
             paras=[
                 [
                     _t(
-                        "Every layout is compared on planned handling cost, simulated lead time "
-                        "with intervals, and investment payback. All data is synthetic.",
+                        "Layouts compared on planned cost, simulated lead time and payback. "
+                        "All data is synthetic.",
                         SANS,
                         "10pt",
                         INK,
@@ -283,13 +282,13 @@ def home_page() -> dict:
             _spec(
                 f"h_kpi_{i}",
                 "card",
-                [20 + i * 250, 466, 238, 80],
+                [20 + i * 250, 448, 238, 70],
                 title=title,
                 measures=[measure],
                 alt=alt,
             )
         )
-    top = 554
+    top = 528
     cw = (1240 - 12 * (len(CARDS) - 1)) // len(CARDS)  # six cards across the 1240 px content width
     for i, (target, ic, title, desc) in enumerate(CARDS):
         x = 20 + i * (cw + 12)
@@ -301,10 +300,10 @@ def home_page() -> dict:
             _spec(
                 f"h_card_{i}",
                 "rich",
-                [x, top, cw, 120],
+                [x, top, cw, 100],
                 fill=FOREST,
                 radius=6,
-                paras=[[_t(" ", SANS, "16pt", IVORY)]]
+                paras=[[_t(" ", SANS, "12pt", IVORY)]]
                 + [[_t(line, SANS, "11pt", IVORY, "bold")] for line in title.split("\n")]
                 + [[_t(desc, SANS, "9pt", SAGE_LIGHT)]],
             )
@@ -322,7 +321,7 @@ def home_page() -> dict:
             _spec(
                 f"h_card_btn_{i}",
                 "nav",
-                [x, top, cw, 120],
+                [x, top, cw, 100],
                 target=target,
                 label="",
                 style="ghost",

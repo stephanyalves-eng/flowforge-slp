@@ -27,11 +27,10 @@ SELECTEDVALUE (
 
 // MEASURE | name: Data Status | folder: Helpers | format: @
 Data Status =
-"Showing "
-    & [Focus Scenario]
+[Focus Scenario]
     & "  |  "
     & FORMAT ( CALCULATE ( MAX ( Meta[Study Replications] ), REMOVEFILTERS () ), "0" )
-    & " replications  |  synthetic data"
+    & " replications  |  synthetic"
 
 // MEASURE | name: Dataset Label | folder: Helpers | format: @
 Dataset Label =
@@ -511,6 +510,10 @@ CALCULATE (
 // MEASURE | name: Moved Cost | folder: Financial | format: $ #,0
 Moved Cost =
 IF ( [Is Relocated] = "Moved", MAX ( Department[Relocation Cost] ) )
+
+// MEASURE | name: Moved Area m2 | folder: Layout | format: #,0
+Moved Area m2 =
+IF ( [Is Relocated] = "Moved", MAX ( Department[Area m2] ) )
 
 // MEASURE | name: Focus Offered Load | folder: Simulation | format: 0.00
 Focus Offered Load =
