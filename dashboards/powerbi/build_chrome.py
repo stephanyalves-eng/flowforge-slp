@@ -226,7 +226,7 @@ def home_page() -> dict:
             _spec(
                 "h_cover",
                 "image",
-                [0, 56, 1280, 300],
+                [0, 56, 1280, 344],
                 res="home-hero.jpg",
                 alt="FlowForge SLP cover picture",
             )
@@ -236,7 +236,7 @@ def home_page() -> dict:
             _spec(
                 "h_cover",
                 "rich",
-                [0, 56, 1280, 300],
+                [0, 56, 1280, 344],
                 fill=FOREST,
                 paras=[[_t(" ", SANS, "10pt", IVORY)]],
             )
@@ -246,7 +246,7 @@ def home_page() -> dict:
             _spec(
                 f"h_stage_{i}",
                 "rich",
-                [x, 322, w, 34],
+                [x, 366, w, 34],
                 paras=[[_t(label, SANS, "10pt", IVORY, "bold")]],
             )
         )
@@ -254,7 +254,7 @@ def home_page() -> dict:
         _spec(
             "h_hero_title",
             "rich",
-            [20, 362, 660, 54],
+            [20, 406, 660, 54],
             paras=[
                 [_t("Which layout should we build, and does it pay back?", SERIF, "24pt", FOREST)]
             ],
@@ -264,7 +264,7 @@ def home_page() -> dict:
         _spec(
             "h_hero_text",
             "rich",
-            [690, 364, 570, 54],
+            [690, 408, 570, 54],
             paras=[
                 [
                     _t(
@@ -283,13 +283,13 @@ def home_page() -> dict:
             _spec(
                 f"h_kpi_{i}",
                 "card",
-                [20 + i * 250, 422, 238, 80],
+                [20 + i * 250, 466, 238, 80],
                 title=title,
                 measures=[measure],
                 alt=alt,
             )
         )
-    top = 510
+    top = 554
     cw = (1240 - 12 * (len(CARDS) - 1)) // len(CARDS)  # six cards across the 1240 px content width
     for i, (target, ic, title, desc) in enumerate(CARDS):
         x = 20 + i * (cw + 12)
@@ -301,7 +301,7 @@ def home_page() -> dict:
             _spec(
                 f"h_card_{i}",
                 "rich",
-                [x, top, cw, 122],
+                [x, top, cw, 120],
                 fill=FOREST,
                 radius=6,
                 paras=[[_t(" ", SANS, "16pt", IVORY)]]
@@ -322,7 +322,7 @@ def home_page() -> dict:
             _spec(
                 f"h_card_btn_{i}",
                 "nav",
-                [x, top, cw, 122],
+                [x, top, cw, 120],
                 target=target,
                 label="",
                 style="ghost",

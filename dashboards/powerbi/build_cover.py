@@ -3,7 +3,7 @@
     python dashboards/powerbi/build_cover.py
 
 The source (assets/flowforge-hero-source.png, supplied by the author) is the Home cover. It is
-cropped to the Home band (1280 x 300) and gets a Deep Forest strip along its bottom edge, where
+cropped to the Home band (1280 x 344) and gets a Deep Forest strip along its bottom edge, where
 the Home page names each stage (Plan, Optimize, Simulate). Same treatment as the P4 cover.
 Written to assets/brand/home-hero.jpg. Until the source image exists, build_chrome.py draws a
 Deep Forest panel instead.
@@ -19,10 +19,10 @@ from PIL import Image, ImageDraw
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE / "assets" / "flowforge-hero-source.png"
 OUT = HERE / "assets" / "brand" / "home-hero.jpg"
-BAND_W, BAND_H = 1280, 300  # Home band on the 1280 x 720 canvas
+BAND_W, BAND_H = 1280, 344  # Home band on the 1280 x 720 canvas
 STRIP_H = 32  # stage label strip, in canvas pixels
 FADE_H = 40  # soft fade above the strip
-CROP_TOP = 0.12  # share of the source height cut from the top (keeps both faces and the box)
+CROP_TOP = 0.097  # share of the source height cut from the top (keeps the layout labels)
 SCALE = 2  # written at twice the band size for a sharp picture
 
 

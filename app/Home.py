@@ -39,16 +39,14 @@ HERO = next(
 
 def main() -> None:
     setup_page("FlowForge SLP", kicker="Industrial layout optimization")
-    left, right = st.columns([3, 2] if HERO else [1, 0.001])
-    with left:
-        st.markdown(
-            '<p class="ff-lede">Systematic Layout Planning, CP-SAT optimization and discrete-event '
-            "simulation on a synthetic factory. Every scenario is compared on planned handling "
-            "cost, simulated lead time with confidence intervals, and investment payback.</p>",
-            unsafe_allow_html=True,
-        )
     if HERO:
-        right.image(str(HERO), width="stretch")
+        st.image(str(HERO), width="stretch")
+    st.markdown(
+        '<p class="ff-lede">Systematic Layout Planning, CP-SAT optimization and discrete-event '
+        "simulation on a synthetic factory. Every scenario is compared on planned handling "
+        "cost, simulated lead time with confidence intervals, and investment payback.</p>",
+        unsafe_allow_html=True,
+    )
     study = optional_study()
     if study is None:
         st.info("No study is loaded yet. Open Data Manager to run one on a dataset.")
