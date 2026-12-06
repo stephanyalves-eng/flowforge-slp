@@ -127,6 +127,62 @@ def load_plant_config(path: Path) -> PlantConfig:
     return PlantConfig.model_validate(load_yaml(path))
 
 
+# ------------------------------------------------------------------ SLP (Phase 2)
+class FlowClosenessThresholds(FFModel):
+    """Flow-derived closeness: symmetric flow / max symmetric flow, compared to these ratios.
+
+    A >= a_ratio, E >= e_ratio, I >= i_ratio, O for any positive flow, U for none.
+    These are configurable assumptions, not industry constants.
+    """
+
+    a_ratio: float = Field(gt=0, le=1)
+    e_ratio: float = Field(gt=0, le=1)
+    i_ratio: float = Field(gt=0, le=1)
+
+    @model_validator(mode="after")
+    def _ordered(self) -> FlowClosenessThresholds:
+        if not self.a_ratio > self.e_ratio > self.i_ratio:
+            raise ValueError("require a_ratio > e_ratio > i_ratio")
+        return self
+
+
+class ProximityThresholds(FFModel):
+    """Slot-to-slot gaps (m) used by diagnostics. Configurable assumptions."""
+
+    max_gap_a_m: NonNegFloat
+    max_gap_e_m: NonNegFloat
+    max_gap_i_m: NonNegFloat
+    min_gap_x_m: NonNegFloat
+
+    @model_validator(mode="after")
+    def _ordered(self) -> ProximityThresholds:
+        if not self.max_gap_a_m <= self.max_gap_e_m <= self.max_gap_i_m:
+            raise ValueError("require max_gap_a_m <= max_gap_e_m <= max_gap_i_m")
+        return self
+
+
+class SlpConfig(FFModel):
+    flow_thresholds: FlowClosenessThresholds
+    proximity: ProximityThresholds
+    relationship_weights: dict[Closeness, float]
+    discrepancy_min_level_gap: int = Field(ge=1)
+    dominant_flow_cumulative_share: float = Field(gt=0, le=1)
+    abc_cumulative_shares: tuple[float, float]  # A up to first, B up to second, rest C
+
+    @model_validator(mode="after")
+    def _complete(self) -> SlpConfig:
+        if set(self.relationship_weights) != set(Closeness):
+            raise ValueError("relationship_weights must define A, E, I, O, U and X")
+        lo, hi = self.abc_cumulative_shares
+        if not 0 < lo < hi <= 1:
+            raise ValueError("abc_cumulative_shares must satisfy 0 < first < second <= 1")
+        return self
+
+
+def load_slp_config(path: Path) -> SlpConfig:
+    return SlpConfig.model_validate(load_yaml(path))
+
+
 # ------------------------------------------------------------------ placeholders for later phases
 class OptimizationConfig(FFModel):
     """Parameters only; the optimization engines are not implemented in the Foundation phase."""

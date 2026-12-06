@@ -1,8 +1,8 @@
-# Methodology (Foundation phase)
+# Methodology (Foundation + SLP phases)
 
-Only the data and validation foundations exist. This document records the modelling choices that
-later phases inherit; the SLP, optimization and simulation methods are specified in the blueprint
-and will be documented here as they are implemented.
+The data/validation foundations and the simplified SLP engine exist (formal definitions in
+[mathematical-model.md](mathematical-model.md)). Optimization and simulation methods are specified
+in the blueprint and will be documented here as they are implemented.
 
 ## FF-SLP-001 synthetic case
 - Fictitious electromechanical components plant: 60 m × 40 m = **2400 m²**, two shifts of 8 h, 20 days/month.
@@ -26,7 +26,21 @@ REL entries from configuration are qualitative placeholders (`source=qualitative
 and must be reviewed by a person. Flow-derived recommendations will use `source=flow_derived` and
 never overwrite qualitative judgments.
 
+## SLP engine (Phase 2)
+Pipeline: P-Q and product-process analysis -> directed From-To matrices (units, trips and cost rate
+kept separate) -> dominant flows -> flow-derived A/E/I/O/U recommendations -> comparison with the
+qualitative REL chart (differences listed for human review, never merged) -> space and
+assignment-feasibility checks -> relationship graph -> layout diagnostics. Run it with
+`uv run python scripts/run_slp.py` (outputs go to `data/processed/slp/`, git-ignored).
+
+Rules kept: hard safety exclusions stay constraints (counted in feasibility, errors in diagnostics),
+flow-derived output is never X, and the relationship graph is explicitly not a geometric layout.
+Distances in diagnostics are an approximation (Manhattan between slot centroids, labelled).
+Proximity thresholds and flow cut-offs live in `configs/slp.yaml` and are assumptions.
+
 ## Verification
 Behaviour is verified by unit, property (Hypothesis over random seeds), integration (export/ingest
-round trip, DuckDB read) and regression tests. No performance, cost or throughput result has been
-computed or claimed in this phase.
+round trip, DuckDB read, SLP script) and regression tests. SLP formulas are checked against a
+hand-calculated 3-department dataset (`tiny_dataset` fixture, expected values derived on paper in
+the test comments). Costs shown by diagnostics are approximations on synthetic data, not
+performance results; no optimization or simulation result exists.

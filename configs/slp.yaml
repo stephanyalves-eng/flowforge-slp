@@ -1,0 +1,14 @@
+# SLP engine parameters. All thresholds and weights are configurable ASSUMPTIONS, not standards.
+flow_thresholds:          # flow-derived closeness from symmetric flow / max symmetric flow
+  a_ratio: 0.60
+  e_ratio: 0.30
+  i_ratio: 0.10
+proximity:                # slot-to-slot gaps in metres used by diagnostics
+  max_gap_a_m: 5.0
+  max_gap_e_m: 15.0
+  max_gap_i_m: 30.0
+  min_gap_x_m: 10.0
+relationship_weights: {A: 16.0, E: 8.0, I: 4.0, O: 2.0, U: 0.0, X: -16.0}
+discrepancy_min_level_gap: 2     # A=4 E=3 I=2 O=1 U=0; flag when judgment and flow differ by >= this
+dominant_flow_cumulative_share: 0.80
+abc_cumulative_shares: [0.80, 0.95]

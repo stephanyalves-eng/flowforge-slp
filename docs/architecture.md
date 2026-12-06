@@ -15,8 +15,8 @@ Core           flowforge.core (schemas, units, config, provenance, validation)
 |---|---|---|
 | `core` | Pydantic schemas, units, YAML config models, hashing, cross-table validation | Implemented, tested |
 | `data` | Synthetic generator, CSV/Parquet export with checksummed manifest, ingestion | Implemented, tested |
-| `geometry` | Slot/layout feasibility with Shapely (overlap, bounds, fit, fixed, hard separation) | Partial (feasibility only) |
-| `slp` | From-To, REL chart, relationship graph | Not implemented (Phase 2) |
+| `geometry` | Slot/layout feasibility with Shapely; read-only layout helpers (`layout.py`) | Partial (no routed distances) |
+| `slp` | P-Q, From-To, flow-derived REL, space/assignment feasibility, relationship graph, diagnostics | Implemented, tested (Phase 2) |
 | `optimization` | Objective, CRAFT, CP-SAT, scenarios | Not implemented (Phase 3) |
 | `simulation` | SimPy DES, replications, statistics | Not implemented (Phase 4) |
 | `analytics` | KPIs, financials | Not implemented |
@@ -24,7 +24,7 @@ Core           flowforge.core (schemas, units, config, provenance, validation)
 | `ui` / `app/` | Streamlit | Placeholder page only |
 
 ## Rules
-- `core` imports nothing from sibling modules. Domain modules import `core`; `data` composes `core` and `geometry`.
+- `core` imports nothing from sibling modules. Domain modules import `core`; `slp` may use read-only `geometry.layout` helpers; `data` composes `core` and `geometry`.
 - Simulation and optimization stay independent; the UI calls services and contains no engine.
 - Experiments are immutable records (`Experiment`) holding config hash, seed set and model/schema versions.
 

@@ -11,4 +11,10 @@
 | 7 | 2026-12-02 | Baseline slots = baseline departments' footprints | Guarantees a feasible S0; reduces freedom for later optimization (see limitations #4). |
 | 8 | 2026-12-02 | Flows are per product and edge, with fractional `trips_per_day` | Keeps flow conservation exactly checkable. |
 | 9 | 2026-12-02 | Geometry feasibility checks live in `geometry`, composed with core checks in `data.ingestion.validate_all` | Keeps `core` free of sibling imports. |
-| 10 | 2026-12-02 | `git init` done locally; nothing committed | Blueprint expects a repository; commits left to the owner. |
+| 10 | 2026-12-02 | `git init` done locally | Blueprint expects a repository. (Committed and pushed to a private GitHub repo on request.) |
+| 11 | 2026-12-06 | CI actions pinned to `checkout@v7` and `setup-uv@v10.4.2` (exact; no floating major exists) | Node 20 deprecation warning. |
+| 12 | 2026-12-06 | **Open:** slot set must be enlarged before Phase 3 | SLP feasibility count shows only 4 assignments (limitations #4). Options: extra spare/oversized slots or a looser plant; needs owner choice because it changes the dataset. |
+| 13 | 2026-12-06 | SLP thresholds and REL weights live in `configs/slp.yaml` (`SlpConfig`); `OptimizationConfig.relationship_weights` kept unchanged | Preserve existing interface; to be reconciled in Phase 3. |
+| 14 | 2026-12-06 | Flow-derived relationships use ids `FREL-*`, `source=flow_derived`, never X, never overwrite qualitative `REL-*` | Keep judgment and flow evidence separate (blueprint rule). |
+| 15 | 2026-12-06 | `geometry.layout` added with read-only helpers; `slp` imports it | Distances/gaps shared by SLP and later optimization. |
+| 16 | 2026-12-06 | Diagnostic costs use Manhattan centroid distance, labelled as approximation | Blueprint allows it only if explicitly labelled; routed distance is Phase 3. |

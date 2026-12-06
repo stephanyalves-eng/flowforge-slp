@@ -43,5 +43,5 @@ Claude Code: architecture, data, SLP, SimPy, Streamlit, docs. Codex: CRAFT/CP-SA
 regression and audit. Use separate branches/tasks with non-overlapping files.
 
 ## Scope status
-Foundation (Phase 1) only. SLP, optimization and simulation engines are NOT implemented; do not add
-them unless the task explicitly says so (see roadmap in the blueprint).
+Phases 1-2 done (foundation, SLP engine). Optimization (CRAFT, CP-SAT) and simulation engines are NOT
+implemented; do not add them unless the task explicitly says so (see roadmap in the blueprint).

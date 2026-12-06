@@ -3,9 +3,9 @@
 Industrial facility layout optimization using Systematic Layout Planning, mathematical
 optimization, and discrete-event simulation.
 
-**Status: Foundation (Phase 1).** Typed schemas, validation, a reproducible synthetic dataset
-generator, docs, and CI exist. The SLP, optimization and simulation engines are **not
-implemented yet**. All data is **synthetic**; nothing here is a measurement of a real plant.
+**Status: Foundation + SLP engine (Phases 1-2).** Typed schemas, validation, a reproducible
+synthetic dataset generator, the simplified SLP engine (From-To, REL, space feasibility,
+diagnostics), docs, and CI exist. The optimization and simulation engines are **not implemented yet**. All data is **synthetic**; nothing here is a measurement of a real plant.
 
 ## Quick start
 
@@ -13,6 +13,7 @@ implemented yet**. All data is **synthetic**; nothing here is a measurement of a
 uv sync
 uv run pytest
 uv run python scripts/generate_dataset.py --out data/synthetic/FF-SLP-001
+uv run python scripts/run_slp.py
 ```
 
 Quality gates: `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy`, `uv run pytest`.
@@ -21,7 +22,7 @@ Quality gates: `uv run ruff check .`, `uv run ruff format --check .`, `uv run my
 
 - [Architecture](docs/architecture.md)
 - [Data dictionary](docs/data-dictionary.md)
-- [Methodology](docs/methodology.md) · [Limitations](docs/limitations.md)
+- [Mathematical model](docs/mathematical-model.md) · [Methodology](docs/methodology.md) · [Limitations](docs/limitations.md)
 - [Dependency licenses](docs/licenses.md) · [Decision log](docs/decisions.md)
 - Strategy: [Technical Blueprint](FlowForge_SLP_Technical_Blueprint.md)
 
