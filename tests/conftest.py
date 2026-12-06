@@ -158,3 +158,9 @@ def tiny_dataset() -> FlowForgeDataset:
 @pytest.fixture(scope="session")
 def slp_config() -> SlpConfig:
     return load_slp_config(ROOT / "configs" / "slp.yaml")
+
+
+@pytest.fixture(scope="session")
+def dataset_expanded() -> FlowForgeDataset:
+    """FF-SLP-002: 80 x 40 m plant with two spare slots."""
+    return generate_dataset(load_plant_config(ROOT / "configs" / "plant_ff-slp-002.yaml"))

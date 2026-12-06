@@ -116,31 +116,38 @@ def generate_dataset(cfg: PlantConfig) -> FlowForgeDataset:
     layout: list[LayoutAssignment] = []
     n = 0
     for band in cfg.bands:
-        x = 0.0
-        for dept_id in band.department_order:
+        x = band.x_start_m
+        # left-to-right items: (department_id, or None for a spare slot, slot width in m)
+        items: list[tuple[str | None, float]] = []
+        order = band.department_order
+        for idx in range(len(order) + 1):
+            items += [(None, sp.width_m) for sp in band.spare_slots if sp.before_index == idx]
+            if idx < len(order):
+                items.append((order[idx], dept_by_id[order[idx]].width_m))
+        for dept_id, width in items:
             n += 1
-            d = dept_by_id[dept_id]
             slot_id = f"SL{n:02d}"
             slots.append(
                 Slot(
                     slot_id=slot_id,
                     x_m=x,
                     y_m=band.y_m,
-                    width_m=d.width_m,
+                    width_m=width,
                     height_m=band.height_m,
-                    access_x_m=x + d.width_m / 2,
+                    access_x_m=x + width / 2,
                     access_y_m=band.access_y_m,
                 )
             )
-            layout.append(
-                LayoutAssignment(
-                    layout_id=BASELINE_LAYOUT_ID,
-                    scenario_id=BASELINE_SCENARIO_ID,
-                    department_id=dept_id,
-                    slot_id=slot_id,
+            if dept_id is not None:  # spare slots stay empty in the baseline
+                layout.append(
+                    LayoutAssignment(
+                        layout_id=BASELINE_LAYOUT_ID,
+                        scenario_id=BASELINE_SCENARIO_ID,
+                        department_id=dept_id,
+                        slot_id=slot_id,
+                    )
                 )
-            )
-            x += d.width_m
+            x += width
 
     # ---- relationships: complete REL chart; unlisted pairs are U / NO_RELATION
     listed = {tuple(sorted((r.a, r.b))): r for r in cfg.relationships}

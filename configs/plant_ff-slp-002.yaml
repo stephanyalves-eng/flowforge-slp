@@ -1,0 +1,110 @@
+# FF-SLP-002: FF-SLP-001 with the plant widened from 60 m to 80 m (3200 m2) and spare slots added,
+# so layout optimization has real alternatives (FF-SLP-001 admits only 4 feasible assignments).
+# Departments, flows and REL are unchanged. All values are ASSUMPTIONS, not measurements.
+dataset_id: FF-SLP-002
+random_seed: 20261122
+generated_at: "2026-11-22T00:00:00Z"   # fixed so output is byte-reproducible
+currency: USD
+
+plant:
+  plant_id: PLANT-001
+  name: Synthetic electromechanical components factory
+  width_m: 80.0
+  height_m: 40.0              # 80 x 40 = 3200 m2
+  shifts_per_day: 2
+  shift_duration_h: 8.0
+  working_days_per_month: 20
+  corridors:
+    - {corridor_id: COR-01, x_m: 0.0, y_m: 19.0, width_m: 80.0, height_m: 2.0}
+  obstacles: []
+
+departments:
+  - {department_id: D01, name: Receiving,              area_m2: 180, width_m: 9.5,   height_m: 19.0, fixed: true}
+  - {department_id: D02, name: Raw Material Storage,   area_m2: 300, width_m: 15.5,  height_m: 19.0, fixed: false}
+  - {department_id: D03, name: Cutting,                area_m2: 220, width_m: 11.5,  height_m: 19.0, fixed: false}
+  - {department_id: D04, name: Machining,              area_m2: 300, width_m: 15.5,  height_m: 19.0, fixed: false}
+  - {department_id: D05, name: Surface Treatment,      area_m2: 180, width_m: 9.5,   height_m: 19.0, fixed: false}
+  - {department_id: D06, name: Assembly,               area_m2: 320, width_m: 16.75, height_m: 19.0, fixed: false}
+  - {department_id: D07, name: Quality Inspection,     area_m2: 160, width_m: 8.5,   height_m: 19.0, fixed: false}
+  - {department_id: D08, name: Packaging,              area_m2: 160, width_m: 8.5,   height_m: 19.0, fixed: false}
+  - {department_id: D09, name: Finished Goods Storage, area_m2: 240, width_m: 12.5,  height_m: 19.0, fixed: false}
+  - {department_id: D10, name: Shipping,               area_m2: 180, width_m: 9.5,   height_m: 19.0, fixed: true}
+
+# Baseline (S0) arrangement: slots are derived from these bands, left to right.
+# This arrangement is an illustrative, organically-grown layout, NOT an optimized one.
+# Spare slots start empty. North band is right-aligned so D10 (shipping dock) touches x = 80 m.
+bands:
+  - {band_id: south, y_m: 0.0,  height_m: 19.0, access_y_m: 19.0, department_order: [D01, D06, D04, D02],
+     spare_slots: [{width_m: 16.75, before_index: 4}]}
+  - {band_id: north, y_m: 21.0, height_m: 19.0, access_y_m: 21.0, x_start_m: 7.5,
+     department_order: [D09, D08, D03, D07, D05, D10],
+     spare_slots: [{width_m: 12.5, before_index: 5}]}
+
+families:
+  - family_id: FAM-HOUSING
+    name: Motor housings
+    demand_per_day_range: [120, 180]
+    batch_size_units: 40
+    units_per_trip: 20
+    handling_cost_per_unit_m_range: [0.0030, 0.0040]
+    products:
+      - {product_id: P01, name: Housing standard, route: [D01, D02, D03, D04, D05, D06, D07, D08, D09, D10]}
+      - {product_id: P02, name: Housing untreated, route: [D01, D02, D03, D04, D06, D07, D08, D09, D10]}
+  - family_id: FAM-SENSOR
+    name: Sensor modules
+    demand_per_day_range: [200, 300]
+    batch_size_units: 50
+    units_per_trip: 50
+    handling_cost_per_unit_m_range: [0.0020, 0.0030]
+    products:
+      - {product_id: P03, name: Sensor basic, route: [D01, D02, D04, D06, D07, D08, D09, D10]}
+      - {product_id: P04, name: Sensor coated, route: [D01, D02, D04, D05, D06, D07, D08, D09, D10]}
+  - family_id: FAM-CONTROL
+    name: Control units
+    demand_per_day_range: [80, 140]
+    batch_size_units: 20
+    units_per_trip: 10
+    handling_cost_per_unit_m_range: [0.0035, 0.0045]
+    products:
+      - {product_id: P05, name: Controller basic, route: [D01, D02, D03, D06, D07, D08, D09, D10]}
+      - {product_id: P06, name: Controller coated, route: [D01, D02, D03, D05, D06, D07, D08, D09, D10]}
+
+# Per-department operation parameter ranges [low, high].
+# process time: minutes per unit; setup time: minutes per batch; rework_rate: fraction in [0, 1).
+operations:
+  D01: {process_time_min_per_unit: [0.2, 0.4], setup_time_min_per_batch: [0, 0],   rework_rate: [0.0, 0.0]}
+  D02: {process_time_min_per_unit: [0.1, 0.3], setup_time_min_per_batch: [0, 0],   rework_rate: [0.0, 0.0]}
+  D03: {process_time_min_per_unit: [0.8, 1.4], setup_time_min_per_batch: [10, 20], rework_rate: [0.005, 0.02]}
+  D04: {process_time_min_per_unit: [1.5, 3.0], setup_time_min_per_batch: [15, 30], rework_rate: [0.01, 0.03]}
+  D05: {process_time_min_per_unit: [1.0, 2.0], setup_time_min_per_batch: [20, 30], rework_rate: [0.01, 0.04]}
+  D06: {process_time_min_per_unit: [2.5, 4.5], setup_time_min_per_batch: [5, 15],  rework_rate: [0.01, 0.03]}
+  D07: {process_time_min_per_unit: [0.5, 1.0], setup_time_min_per_batch: [0, 5],   rework_rate: [0.0, 0.0]}
+  D08: {process_time_min_per_unit: [0.3, 0.6], setup_time_min_per_batch: [2, 5],   rework_rate: [0.0, 0.01]}
+  D09: {process_time_min_per_unit: [0.1, 0.3], setup_time_min_per_batch: [0, 0],   rework_rate: [0.0, 0.0]}
+  D10: {process_time_min_per_unit: [0.2, 0.4], setup_time_min_per_batch: [0, 0],   rework_rate: [0.0, 0.0]}
+
+resources:
+  machines_per_department: {D01: 1, D02: 1, D03: 2, D04: 3, D05: 1, D06: 4, D07: 2, D08: 2, D09: 1, D10: 1}
+  operators_per_department: {D01: 2, D02: 2, D03: 3, D04: 4, D05: 2, D06: 8, D07: 3, D08: 3, D09: 2, D10: 2}
+  transporters: 3                 # forklifts / carts shared by the whole plant
+  mtbf_h_range: [80, 200]
+  mttr_h_range: [0.5, 3.0]
+
+# Qualitative REL judgments (synthetic placeholders awaiting human review).
+# Pairs not listed here become U / NO_RELATION.
+relationships:
+  - {a: D01, b: D02, closeness: A, reason_code: MATERIAL_FLOW, reason: Incoming material moves directly to storage}
+  - {a: D02, b: D03, closeness: E, reason_code: MATERIAL_FLOW, reason: Stock feeds cutting}
+  - {a: D02, b: D04, closeness: E, reason_code: MATERIAL_FLOW, reason: Stock feeds machining}
+  - {a: D03, b: D04, closeness: E, reason_code: MATERIAL_FLOW, reason: Cut parts feed machining}
+  - {a: D04, b: D05, closeness: I, reason_code: MATERIAL_FLOW, reason: Machined parts go to surface treatment}
+  - {a: D04, b: D06, closeness: A, reason_code: MATERIAL_FLOW, reason: Machined parts feed assembly}
+  - {a: D05, b: D06, closeness: I, reason_code: MATERIAL_FLOW, reason: Treated parts feed assembly}
+  - {a: D06, b: D07, closeness: A, reason_code: QUALITY_SUPPORT, reason: Assembled units are inspected and inspectors support assembly}
+  - {a: D07, b: D08, closeness: E, reason_code: MATERIAL_FLOW, reason: Inspected units are packed}
+  - {a: D08, b: D09, closeness: A, reason_code: MATERIAL_FLOW, reason: Packed goods go to finished storage}
+  - {a: D09, b: D10, closeness: A, reason_code: MATERIAL_FLOW, reason: Finished goods are shipped}
+  - {a: D01, b: D10, closeness: O, reason_code: SHARED_DOCK, reason: Shared dock personnel and equipment}
+  - {a: D05, b: D09, closeness: X, reason_code: SAFETY_CHEMICAL, reason: Chemical fumes and spill risk near finished goods, hard_constraint: true, min_separation_m: 15.0}
+  - {a: D05, b: D08, closeness: X, reason_code: CONTAMINATION, reason: Keep treatment fumes away from packaging}
+  - {a: D05, b: D07, closeness: X, reason_code: CONTAMINATION, reason: Fumes affect inspection accuracy}

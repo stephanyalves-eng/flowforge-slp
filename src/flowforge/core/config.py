@@ -28,12 +28,28 @@ def _check_range(v: Range) -> Range:
     return v
 
 
+class SpareSlotSpec(FFModel):
+    """An empty slot in the baseline, inserted before ``department_order[before_index]``
+    (``before_index == len(department_order)`` appends it at the end of the band)."""
+
+    width_m: PositiveFloat
+    before_index: int = Field(ge=0)
+
+
 class BandSpec(FFModel):
     band_id: Identifier
     y_m: float
     height_m: PositiveFloat
     access_y_m: float
     department_order: tuple[Identifier, ...] = Field(min_length=1)
+    x_start_m: float = 0.0
+    spare_slots: tuple[SpareSlotSpec, ...] = ()
+
+    @model_validator(mode="after")
+    def _spares_in_range(self) -> BandSpec:
+        if any(s.before_index > len(self.department_order) for s in self.spare_slots):
+            raise ValueError(f"{self.band_id}: spare slot before_index out of range")
+        return self
 
 
 class ProductSpec(FFModel):

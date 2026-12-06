@@ -3,7 +3,7 @@
 1. **All data is synthetic.** No value is a measurement of a real plant.
 2. **No optimization or simulation engines yet.** CRAFT, CP-SAT and SimPy are not implemented; the only cost figures are SLP diagnostics under an approximate distance, and no throughput or lead-time result exists.
 3. **Slot-based placement.** Departments cannot be rotated or placed freely; compatibility is dimensional fit only.
-4. **Restrictive slot geometry (measured).** With 2240 m² of departments in 2280 m² of usable area (98.2% utilization) and slots equal to the baseline footprints, `analyze_space` counts exactly **4 feasible complete assignments** (fit + fixed D01/D10 + the 15 m D05/D09 separation). Four candidates give CRAFT/CP-SAT almost nothing to optimize; a richer slot set is needed before Phase 3 (see decisions #12).
+4. **Restrictive slot geometry (measured).** With 2240 m² of departments in 2280 m² of usable area (98.2% utilization) and slots equal to the baseline footprints, `analyze_space` counts exactly **4 feasible complete assignments** (fit + fixed D01/D10 + the 15 m D05/D09 separation). Four candidates give CRAFT/CP-SAT almost nothing to optimize; extra slots cannot fit inside 2400 m². Mitigation: the FF-SLP-002 case (80 × 40 m = 3200 m², two spare slots) admits 1992 feasible assignments (exact). It is no longer 2400 m², so results on it must not be described as the compact 2400 m² plant (decisions #12).
 5. **Circulation not validated.** A single 2 m corridor is a placeholder; aisle widths, fire egress and safety clearances are not checked.
 6. **Hard separation is slot-based** and therefore conservative; it is not a validated safety distance.
 7. **Rework and scrap.** `rework_rate` is stored but produces no extra material flow; scrap is zero.

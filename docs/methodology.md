@@ -14,6 +14,9 @@ in the blueprint and will be documented here as they are implemented.
 - D01 (Receiving) and D10 (Shipping) are fixed (dock doors). D05 (Surface Treatment) and D09 (Finished Goods) carry a hard 15 m separation (chemical risk).
 - Random draws (demand, process/setup times, rework rates, handling cost, MTBF/MTTR) use fixed ranges in `configs/plant.yaml` and a recorded seed.
 
+## FF-SLP-002 (expanded plant)
+`configs/plant_ff-slp-002.yaml`: the same departments, products, flows and REL on an 80 m × 40 m plant (3200 m²) with a 2 m corridor and two empty spare slots in the baseline (16.75 m in the south band, 12.5 m in the north band). The north band is right-aligned so the shipping dock D10 touches the plant edge. Extra free width (unused floor) is not allocated and not validated as circulation. Slot freedom rises from 4 to 1992 feasible assignments (exact count). Generate it with `uv run python scripts/generate_dataset.py --config configs/plant_ff-slp-002.yaml --out data/synthetic/FF-SLP-002`.
+
 ## Geometry
 Slots are pre-validated rectangles (no continuous placement in the MVP). A department occupies a
 rectangle that must fit inside its slot without rotation. Hard separation is checked on slot-to-slot

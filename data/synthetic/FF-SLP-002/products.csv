@@ -1,0 +1,7 @@
+product_id,name,family,demand_per_day,batch_size_units
+P01,Housing standard,FAM-HOUSING,149.0,40
+P02,Housing untreated,FAM-HOUSING,139.0,40
+P03,Sensor basic,FAM-SENSOR,214.0,50
+P04,Sensor coated,FAM-SENSOR,231.0,50
+P05,Controller basic,FAM-CONTROL,133.0,20
+P06,Controller coated,FAM-CONTROL,135.0,20

@@ -13,6 +13,7 @@ diagnostics), docs, and CI exist. The optimization and simulation engines are **
 uv sync
 uv run pytest
 uv run python scripts/generate_dataset.py --out data/synthetic/FF-SLP-001
+uv run python scripts/generate_dataset.py --config configs/plant_ff-slp-002.yaml --out data/synthetic/FF-SLP-002
 uv run python scripts/run_slp.py
 ```
 
