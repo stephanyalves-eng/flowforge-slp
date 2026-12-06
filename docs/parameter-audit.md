@@ -26,7 +26,7 @@ safety limit) is kept and labelled as such.
 | Transporter MTBF/MTTR | none | **now in the dataset** (schema 1.2.0), per vehicle, fictitious ranges 200-400 h / 0.5-2 h | used as is |
 | Vehicle trips per batch move | 1 | **derived**: `ceil(batch size / flow units_per_trip)` | corrected; the flow data defines the trip capacity |
 | Empty-leg weights in the transport study | none | **derived**: `in_j * out_a / T` from the flows | no parameter |
-| Dispatch rule | none | structural: first idle vehicle | documented; not a data value |
+| Dispatch rule, parking | none | structural options: first idle / nearest; stay / waiting points (p-median from the flows) | documented; not data values; all compared in `docs/dispatch-study.md` |
 | Rework attempt cap | 3 | none | **removed**; rework is geometric with the data rate (needs rate < 1) |
 | 3-shift sensitivity calendar | 24 h/day | none | **removed** |
 | Capacity target "offered load <= 85%" | 0.85 | none | **replaced** by the stability condition offered load < 1 and an explicit ladder |

@@ -17,7 +17,7 @@ Model (assumptions and limits are listed in docs/simulation-model.md):
 * Transport: a batch move needs ``ceil(batch size / units_per_trip)`` vehicle trips (the trip
   capacity declared on the flow, carried in parallel). Each vehicle is a separate resource of the
   data with its own position and failures (MTBF/MTTR, non-preemptive repair). A trip takes the
-  first idle vehicle, which first
+  vehicle chosen by the dispatch policy (``first_idle`` or ``nearest`` to the pickup), which first
   drives empty from its last drop-off department to the pickup department (routed distance of
   the layout; no empty leg for a vehicle that has not moved yet), then ``load_unload + loaded
   routed distance / speed``. Speed and load/unload come from the transporter resources of the
@@ -32,6 +32,7 @@ gives the same demand and failures under any layout.
 
 from __future__ import annotations
 
+import itertools
 import math
 import zlib
 from collections.abc import Generator
@@ -53,6 +54,8 @@ class SimOptions:
     """Optional what-if switches. All defaults mean 'only what the data contains'."""
 
     process_time_cv: float = 0.0  # gamma CV of process time; 0 = deterministic (data)
+    dispatch: str = "first_idle"  # "first_idle" or "nearest" (idle vehicle closest to the pickup)
+    parking: str = "stay"  # "stay" where the last drop-off was, or "home" (waiting point)
     transport_speed_m_s: float | None = None  # None: use the dataset's transporter speed
     load_unload_min: float | None = None  # None: use the dataset's value
     max_rework_attempts: int | None = None  # None: unbounded geometric (needs rate < 1)
@@ -92,6 +95,7 @@ class SimInputs:
     failures: tuple[FailureSpec, ...]
     transporters: int  # number of vehicles
     vehicle_ids: tuple[str, ...]
+    vehicle_homes: tuple[str, ...]  # waiting point of each vehicle (p-median of the layout)
     vehicle_failures: tuple[FailureSpec, ...]  # department_id is "" for vehicles
     dept_distance_m: dict[tuple[str, str], float]  # all routed department pairs (empty legs)
     distance_m: dict[tuple[str, str], float]  # department pair -> routed metres
@@ -111,6 +115,10 @@ def build_sim_inputs(
 ) -> SimInputs:
     """Translate the dataset and a layout into simulation inputs; fail loudly if inconsistent."""
     opts = options or SimOptions()
+    if opts.dispatch not in ("first_idle", "nearest"):
+        raise ValueError(f"unknown dispatch policy {opts.dispatch!r}")
+    if opts.parking not in ("stay", "home"):
+        raise ValueError(f"unknown parking policy {opts.parking!r}")
     net = routing or RoutingNetwork(ds.plant, ds.slots)
     placed = layout_slots(ds, layout_id)
     plant = ds.plant
@@ -220,6 +228,7 @@ def build_sim_inputs(
         failures=tuple(failures),
         transporters=transporters,
         vehicle_ids=tuple(vehicle_ids),
+        vehicle_homes=_waiting_points(ds, used, len(vehicle_ids), dept_dist),
         vehicle_failures=tuple(vehicle_failures),
         dept_distance_m=dept_dist,
         distance_m=dist,
@@ -229,6 +238,34 @@ def build_sim_inputs(
         horizon_h=horizon,
         options=opts,
     )
+
+
+def _waiting_points(
+    ds: FlowForgeDataset,
+    used: list[str],
+    n_vehicles: int,
+    dept_dist: dict[tuple[str, str], float],
+) -> tuple[str, ...]:
+    """Waiting points from the data: the k departments (k = number of vehicles) that minimize the
+    expected empty distance to the next pickup, ``sum_a out_a * min_h D(h, a)`` (p-median), with
+    ``out_a`` the trips per day leaving department ``a`` in the flows and ``D`` the routed
+    distance of the layout. Brute force over the departments (at most a few hundred subsets)."""
+    if not dept_dist or not used or n_vehicles < 1:
+        return ()
+    out: dict[str, float] = {d: 0.0 for d in used}
+    for fl in ds.flows:
+        if fl.from_id in out:
+            out[fl.from_id] += fl.trips_per_day
+
+    def dist(h: str, a: str) -> float:
+        return 0.0 if h == a else dept_dist[h, a]
+
+    k = min(n_vehicles, len(used))
+    best = min(
+        itertools.combinations(sorted(used), k),
+        key=lambda hs: (sum(out[a] * min(dist(h, a) for h in hs) for a in used), hs),
+    )
+    return tuple(best[v % len(best)] for v in range(n_vehicles))
 
 
 def expected_attempts(rework_rate: float, cap: int | None) -> float:
@@ -328,10 +365,13 @@ def simulate_replication(
     timed_transport = opts.transport_speed_m_s is not None
     vehicle_ids = list(inputs.vehicle_ids)
     n_vehicles = len(vehicle_ids)
-    fleet = simpy.FilterStore(env)
-    for vid in vehicle_ids:
-        fleet.put(vid)
-    vehicle_at: dict[str, str | None] = {vid: None for vid in vehicle_ids}
+    idle: list[str] = list(vehicle_ids)
+    waiting: list[tuple[str | None, simpy.Event]] = []  # (only this vehicle | None, grant event)
+    homes = dict(zip(vehicle_ids, inputs.vehicle_homes, strict=False))
+    go_home = opts.parking == "home"
+    vehicle_at: dict[str, str | None] = {
+        vid: (homes.get(vid) if go_home else None) for vid in vehicle_ids
+    }
     in_use = {"n": 0}
 
     machine_busy = {d: _Window(warmup, horizon) for d in machines}
@@ -392,35 +432,71 @@ def simulate_replication(
         trip_procs = [env.process(one_trip(a, b, dist)) for _ in range(n_trips)]
         yield env.all_of(trip_procs)
 
+    def empty_to(vid: str, a: str) -> float:
+        where = vehicle_at[vid]
+        return 0.0 if where is None or where == a else inputs.dept_distance_m[where, a]
+
+    def acquire(a: str) -> Generator[simpy.Event, None, str]:
+        if idle:
+            vid = (
+                idle[0]
+                if opts.dispatch == "first_idle"
+                else min(idle, key=lambda v: empty_to(v, a))
+            )
+            idle.remove(vid)
+            return vid
+        grant = env.event()
+        waiting.append((None, grant))
+        got = yield grant
+        return str(got)
+
+    def release(vid: str) -> None:
+        for k, (only, grant) in enumerate(waiting):
+            if only is None or only == vid:
+                waiting.pop(k)
+                grant.succeed(vid)
+                return
+        idle.append(vid)
+
     def one_trip(a: str, b: str, dist: float) -> Generator[simpy.Event, None, None]:
         assert opts.transport_speed_m_s is not None and opts.load_unload_min is not None
         speed = opts.transport_speed_m_s
         requested = env.now
-        got = yield fleet.get()
-        vid = str(got)
+        vid = yield from acquire(a)
         in_use["n"] += 1
         max_in_use["transporter"] = max(max_in_use["transporter"], in_use["n"])
         transport_wait.append(env.now - requested)
         start = env.now
-        where = vehicle_at[vid]
-        empty = 0.0 if where is None or where == a else inputs.dept_distance_m[where, a]
+        empty = empty_to(vid, a)
         if env.now >= warmup:
             moved["empty"] += empty
         yield env.timeout((empty + dist) / speed / 3600.0 + opts.load_unload_min / MIN_PER_H)
         vehicle_at[vid] = b
+        home = homes.get(vid)
+        if go_home and not waiting and home is not None and home != b:
+            back = inputs.dept_distance_m[b, home]  # nobody is waiting: return to the waiting point
+            if env.now >= warmup:
+                moved["empty"] += back
+            yield env.timeout(back / speed / 3600.0)
+            vehicle_at[vid] = home
         transport_busy.add(start, env.now)
         in_use["n"] -= 1
-        yield fleet.put(vid)
+        release(vid)
 
     def vehicle_failure_process(vid: str, f: FailureSpec) -> Generator[simpy.Event, None, None]:
         rng = stream(seed, f"failure:{f.resource_id}")
         while True:
             yield env.timeout(float(rng.exponential(f.mtbf_h)))
-            yield fleet.get(lambda x, v=vid: x == v)  # type: ignore[misc]
+            if vid in idle:
+                idle.remove(vid)
+            else:
+                grant = env.event()
+                waiting.insert(0, (vid, grant))  # repairs go before queued trips
+                yield grant
             start = env.now
             yield env.timeout(float(rng.exponential(f.mttr_h)))
             transport_down.add(start, env.now)
-            yield fleet.put(vid)
+            release(vid)
 
     def batch_process(
         bid: int,

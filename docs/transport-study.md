@@ -35,4 +35,4 @@ where `in_j` / `out_a` are trips per day arriving at / leaving a department and 
 - Time effects remain small (at most about 1 minute of 27 h lead time, see `docs/simulation-report.md`): the fleet is not a bottleneck.
 
 ## Not covered
-Smarter dispatch (nearest idle vehicle, parking points) would reduce empty legs and break the independence assumption; no price per empty metre exists in the data, so empty distance is reported and minimized in metres, not combined with handling cost.
+Nearest-vehicle dispatch reduces empty legs and breaks the independence assumption of the estimate (see `docs/dispatch-study.md`); no price per empty metre exists in the data, so empty distance is reported and minimized in metres, not combined with handling cost.

@@ -609,3 +609,60 @@ def test_batch_move_uses_flow_trip_capacity(tiny_dataset: FlowForgeDataset) -> N
     b = simulate_replication(two, c, 3).metrics
     assert b["loaded_distance_m_per_day"] == pytest.approx(2 * a["loaded_distance_m_per_day"])
     assert b["handling_cost_per_day"] == pytest.approx(a["handling_cost_per_day"])
+
+
+# ---------------------------------------------------------------- dispatch and waiting points
+def test_waiting_points_are_the_busiest_pickup_departments(tiny_dataset: FlowForgeDataset) -> None:
+    ds = with_resources(single_product(tiny_dataset, demand=10.0), speed=1.0, load_unload=0.0)
+    ds = ds.model_copy(
+        update={
+            "resources": (
+                *ds.resources[:3],
+                *(
+                    Resource(
+                        resource_id=f"T{k}",
+                        resource_type=ResourceType.TRANSPORTER,
+                        capacity=1,
+                        speed_m_s=1.0,
+                        load_unload_min=0.0,
+                    )
+                    for k in (1, 2, 3)
+                ),
+            )
+        }
+    )
+    inp = build_sim_inputs(ds, "L-S0", cfg())
+    # P1 goes D01 -> D02 -> D03: D01 and D02 each send the same trips, D03 sends none
+    assert inp.vehicle_homes == ("D01", "D02", "D03")
+
+
+def test_unknown_policies_are_rejected(tiny_dataset: FlowForgeDataset) -> None:
+    ds = with_resources(tiny_dataset)
+    with pytest.raises(ValueError, match="dispatch"):
+        build_sim_inputs(ds, "L-S0", cfg(), options=SimOptions(dispatch="random"))
+    with pytest.raises(ValueError, match="parking"):
+        build_sim_inputs(ds, "L-S0", cfg(), options=SimOptions(parking="roam"))
+
+
+def test_nearest_dispatch_reduces_empty_distance(dataset_expanded: FlowForgeDataset) -> None:
+    c = cfg(replications=1)
+    base = build_sim_inputs(dataset_expanded, "L-S0", c)
+    near = build_sim_inputs(dataset_expanded, "L-S0", c, options=SimOptions(dispatch="nearest"))
+    seeds = (1, 2, 3, 4)
+    first = np.mean(
+        [simulate_replication(base, c, s).metrics["empty_distance_m_per_day"] for s in seeds]
+    )
+    closest = np.mean(
+        [simulate_replication(near, c, s).metrics["empty_distance_m_per_day"] for s in seeds]
+    )
+    assert closest < first
+
+
+def test_waiting_points_change_the_empty_legs(dataset_expanded: FlowForgeDataset) -> None:
+    c = cfg(replications=1)
+    stay = build_sim_inputs(dataset_expanded, "L-S0", c)
+    home = build_sim_inputs(dataset_expanded, "L-S0", c, options=SimOptions(parking="home"))
+    a = simulate_replication(stay, c, 1)
+    b = simulate_replication(home, c, 1)
+    assert a.metrics["empty_distance_m_per_day"] != b.metrics["empty_distance_m_per_day"]
+    assert b.metrics["transporter_utilization"] > 0

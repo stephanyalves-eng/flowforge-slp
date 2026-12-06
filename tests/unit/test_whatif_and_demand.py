@@ -328,3 +328,18 @@ def test_run_transport_study_script(tmp_path: Path) -> None:
     text = (tmp_path / "report.md").read_text(encoding="utf-8")
     assert "S5-K3" in text and "SYNTHETIC" in text
     assert (tmp_path / "vehicle_distance.csv").exists()
+
+
+def test_run_dispatch_study_script(tmp_path: Path) -> None:
+    import importlib.util
+
+    root = Path(__file__).resolve().parents[2]
+    spec = importlib.util.spec_from_file_location(
+        "run_dispatch_study", root / "scripts" / "run_dispatch_study.py"
+    )
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert mod.main(["--out", str(tmp_path), "--replications", "3"]) == 0
+    text = (tmp_path / "report.md").read_text(encoding="utf-8")
+    assert "nearest/home" in text and "SYNTHETIC" in text
