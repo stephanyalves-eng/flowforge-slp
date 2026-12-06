@@ -30,3 +30,10 @@ See `docs/simulation-model.md` and `docs/parameter-audit.md`.
 - The plant is overloaded at D05 (1.28) and D06 (1.11), so lead time, queue time and WIP depend on the 320 h horizon; there is no steady state. No warm-up is used.
 - Machine pools are shared per department; no buffer limits, dispatching rules or transporter congestion; time counts working hours only.
 - Confidence intervals come from 30 replications of a model of fictitious data.
+
+## App and BI (Phase 5)
+- The app shows a stored study; changing configs requires rebuilding it (about 40 s at 30 replications).
+- Uploaded datasets are validated and inspected in the Data Manager but are not simulated in the app.
+- No financial return metrics (no investment or relocation price in the data). All values are synthetic.
+- The Power BI `.pbix` is not versioned; `docs/powerbi-spec.md` describes how to build it.
+- Visual checks were done in a desktop viewport; screen-reader behaviour of Plotly is limited to the text alternative and data tables provided.

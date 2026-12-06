@@ -226,3 +226,24 @@ def random_model_factory():  # type: ignore[no-untyped-def]
         )
 
     return make
+
+
+@pytest.fixture(scope="session")
+def study_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A small real study (3 replications) written once per test session."""
+    from flowforge.analytics.study import compute_study, write_study
+
+    study = compute_study(
+        ROOT / "configs" / "plant_ff-slp-002.yaml",
+        ROOT / "configs" / "optimization.yaml",
+        ROOT / "configs" / "simulation.yaml",
+        replications=3,
+    )
+    out = tmp_path_factory.mktemp("study")
+    write_study(study, out)
+    return out
+
+
+@pytest.fixture(scope="session")
+def dataset_dir() -> Path:
+    return ROOT / "data" / "synthetic" / "FF-SLP-002"

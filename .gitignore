@@ -10,3 +10,6 @@ htmlcov/
 data/processed/*
 !data/processed/.gitkeep
 *.duckdb
+
+# local preview config
+.claude/launch.json

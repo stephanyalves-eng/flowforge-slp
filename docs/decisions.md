@@ -55,3 +55,11 @@
 - **Bottleneck what-if** uses a capacity ladder with the stability condition (offered load < 1) instead of an 85% target; the 3-shift calendar was removed.
 - **S4** uses the family demand ranges declared in the data instead of a grid of factors.
 - Earlier entries above that mention weights, the 85% target, the 3-shift calendar or demand factors describe the superseded design.
+
+## Phase 5 decisions (app, analytics, BI)
+- **The UI holds no engine.** Pages call `flowforge.analytics` / `reporting`; the optimization and simulation run once in `scripts/build_study.py` (or the "Build study now" button, fewer replications) and the app reads the stored study (Parquet + CSV + `study_meta.json`, dataset config hash verified on load).
+- **Study bundle as the contract** between app and Power BI; the star schema is derived from it with primary/foreign key checks and a SHA-256 manifest.
+- **DuckDB** serves the SQL view with external access disabled and a single read-only SELECT/WITH allowed.
+- **Brand:** `assets/brand` was empty, so a neutral Okabe-Ito palette is used and labelled as a placeholder; `tokens.json` (checked for WCAG 4.5:1) replaces it when supplied.
+- **No financial page with invented numbers:** the dataset has no investment, relocation price or payback, so the Power BI "Financial Impact" page shows planned handling cost and saving only.
+- Scenario comparison is limited to 4 scenarios for readability.

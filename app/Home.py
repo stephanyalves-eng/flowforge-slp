@@ -1,26 +1,34 @@
-"""Streamlit entry point (Foundation placeholder). Run: uv run streamlit run app/Home.py"""
+"""FlowForge SLP entry point. Run: uv run streamlit run app/Home.py"""
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import streamlit as st
 
-from flowforge.core.config import load_plant_config
-from flowforge.data.generator import generate_dataset
+from flowforge.ui.state import require_study, setup_page
 
-ROOT = Path(__file__).resolve().parents[1]
 
-st.set_page_config(page_title="FlowForge SLP", layout="wide")
-st.title("FlowForge SLP")
-st.warning(
-    "SYNTHETIC DATA. Foundation phase: SLP, optimization and simulation engines are not "
-    "implemented yet."
-)
+def main() -> None:
+    setup_page("FlowForge SLP")
+    study = require_study()
+    m = study.meta
+    st.markdown(
+        "Industrial layout optimization with Systematic Layout Planning, CP-SAT/CRAFT and "
+        "discrete-event simulation. Use the pages in the sidebar:"
+    )
+    st.markdown(
+        "- **Plant Overview**: plan, flows, departments and resources\n"
+        "- **Data Manager**: validate and browse datasets\n"
+        "- **SLP Analysis**: From-To, relationships, diagnostics\n"
+        "- **Layout Optimizer**: scenarios S0-S3, solver status, frontier\n"
+        "- **Simulation Lab**: results with confidence intervals\n"
+        "- **Scenario Comparison**: side-by-side plans and paired differences\n"
+        "- **Reports**: downloads, Power BI export, SQL explorer"
+    )
+    c = st.columns(4)
+    c[0].metric("Scenarios", len(study.scenario_ids))
+    c[1].metric("Replications", m["simulation"]["replications"])
+    c[2].metric("Selected S3", study.selected_scenario or "none")
+    c[3].metric("Dataset", m["dataset_id"])
 
-ds = generate_dataset(load_plant_config(ROOT / "configs" / "plant.yaml"))
-col1, col2, col3 = st.columns(3)
-col1.metric("Plant area (m²)", f"{ds.plant.area_m2:,.0f}")
-col2.metric("Departments", len(ds.departments))
-col3.metric("Product families", len({p.family for p in ds.products}))
-st.dataframe([d.model_dump() for d in ds.departments], width="stretch")
+
+main()

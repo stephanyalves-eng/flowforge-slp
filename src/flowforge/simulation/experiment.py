@@ -225,3 +225,8 @@ def _unit(metric: str) -> str:
     if metric == "wip_units_mean":
         return "units"
     return "1"
+
+
+def metric_unit(metric: str) -> str:
+    """Unit of a simulation metric (as stored in ``SimulationResult.unit``)."""
+    return _unit(metric)
