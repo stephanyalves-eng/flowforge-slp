@@ -36,4 +36,4 @@ every CP-SAT result.
 - Determinism: identical results across repeated runs.
 
 ## Not covered
-Cost of moving a department, REL weights, transporter breakdowns, validation against real data.
+Cost of moving a department, REL weights, a price per empty vehicle metre, validation against real data.

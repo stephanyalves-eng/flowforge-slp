@@ -239,3 +239,92 @@ def test_run_bottleneck_s4_script(tmp_path: Path) -> None:
         "s4_simulation_summary.csv",
     ):
         assert (tmp_path / name).stat().st_size > 0
+
+
+# ------------------------------------------------------- cost sensitivity, vehicle distance
+def test_set_unit_cost_changes_only_listed_products(tiny_dataset: FlowForgeDataset) -> None:
+    from flowforge.optimization.cost_sensitivity import set_unit_cost
+
+    pid = tiny_dataset.products[0].product_id
+    out = set_unit_cost(tiny_dataset, {pid: 0.5})
+    for before, after in zip(tiny_dataset.flows, out.flows, strict=True):
+        if before.product_id == pid:
+            assert after.handling_cost_per_unit_m == 0.5
+        else:
+            assert after == before
+    with pytest.raises(ValueError):
+        set_unit_cost(tiny_dataset, {"NOPE": 1.0})
+    with pytest.raises(ValueError):
+        set_unit_cost(tiny_dataset, {pid: 0.0})
+
+
+def test_cost_scenarios_use_declared_ranges_and_regret_is_nonnegative(
+    dataset_expanded: FlowForgeDataset,
+) -> None:
+    from flowforge.core.config import load_optimization_config, load_plant_config
+    from flowforge.optimization.cost_sensitivity import cost_scenarios, cost_sensitivity
+    from flowforge.optimization.scenario_manager import run_scenarios
+
+    root = Path(__file__).resolve().parents[2]
+    plant = load_plant_config(root / "configs" / "plant_ff-slp-002.yaml")
+    opt = load_optimization_config(root / "configs" / "optimization.yaml")
+    scen = cost_scenarios(dataset_expanded, plant.families)
+    rng = {f.family_id: f.handling_cost_per_unit_m_range for f in plant.families}
+    for p in dataset_expanded.products:
+        assert scen["ALL_LOW"][p.product_id] == rng[p.family][0]
+        assert scen["ALL_HIGH"][p.product_id] == rng[p.family][1]
+    sset = run_scenarios(dataset_expanded, opt, verify=False)
+    s2 = sset.get("S2").assignment
+    one = {k: scen[k] for k in ("ALL_LOW", sorted(scen)[2])}
+    rows = cost_sensitivity(dataset_expanded, opt, one, {"S2": s2})
+    for r in rows:
+        assert r.layout_regret_per_day["S2"] >= -1e-9
+        assert r.reopt_cost_per_day <= r.baseline_cost_per_day + 1e-9
+
+
+def test_vehicle_distance_weights_hand_calculated(tiny_dataset: FlowForgeDataset) -> None:
+    import numpy as np
+
+    from flowforge.optimization.transport import transport_weights
+
+    ids = tuple(
+        sorted({f.from_id for f in tiny_dataset.flows} | {f.to_id for f in tiny_dataset.flows})
+    )
+    w = transport_weights(tiny_dataset, ids)
+    trips = np.zeros((len(ids), len(ids)))
+    pos = {d: i for i, d in enumerate(ids)}
+    for f in tiny_dataset.flows:
+        trips[pos[f.from_id], pos[f.to_id]] += f.trips_per_day
+    total = trips.sum()
+    assert w.trips_per_day == pytest.approx(total)
+    assert np.allclose(w.loaded, trips + trips.T)
+    # ordered pairs j != a carry T minus the same-department mass; the pair matrix holds both orders
+    inflow, outflow = trips.sum(0), trips.sum(1)
+    same = float((inflow * outflow).sum() / total)
+    assert w.empty.sum() == pytest.approx(2 * (total - same))
+
+
+def test_vehicle_model_total_equals_loaded_plus_empty(dataset_expanded: FlowForgeDataset) -> None:
+    from flowforge.optimization.transport import build_vehicle_distance_model, vehicle_distance
+
+    model, w = build_vehicle_distance_model(dataset_expanded, "L-S0")
+    vd = vehicle_distance(model, w, model.baseline)
+    assert vd.total_m_per_day == pytest.approx(vd.loaded_m_per_day + vd.empty_m_per_day)
+    assert model.evaluate(model.baseline).handling_cost_per_day == pytest.approx(vd.total_m_per_day)
+    assert model.evaluate(model.baseline).z_total == pytest.approx(1.0)
+
+
+def test_run_transport_study_script(tmp_path: Path) -> None:
+    import importlib.util
+
+    root = Path(__file__).resolve().parents[2]
+    spec = importlib.util.spec_from_file_location(
+        "run_transport_study", root / "scripts" / "run_transport_study.py"
+    )
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert mod.main(["--out", str(tmp_path), "--replications", "3"]) == 0
+    text = (tmp_path / "report.md").read_text(encoding="utf-8")
+    assert "S5-K3" in text and "SYNTHETIC" in text
+    assert (tmp_path / "vehicle_distance.csv").exists()

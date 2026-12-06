@@ -24,6 +24,8 @@ safety limit) is kept and labelled as such.
 | Transport speed, load/unload time | 1 m/s, 1 min (script constants) | **now in the dataset** (schema 1.1.0): transporter `speed_m_s` 1.5, `load_unload_min` 1.0 (fictitious values) | **moved into the data**; the simulation reads them from the transporter resource. `SimOptions` may override for what-if |
 | Empty return of the vehicle | 1.0 (same distance) | **derived**: empty leg = routed distance from the vehicle's last drop-off to the next pickup | replaces the old factor; no constant left |
 | Transporter MTBF/MTTR | none | **now in the dataset** (schema 1.2.0), per vehicle, fictitious ranges 200-400 h / 0.5-2 h | used as is |
+| Vehicle trips per batch move | 1 | **derived**: `ceil(batch size / flow units_per_trip)` | corrected; the flow data defines the trip capacity |
+| Empty-leg weights in the transport study | none | **derived**: `in_j * out_a / T` from the flows | no parameter |
 | Dispatch rule | none | structural: first idle vehicle | documented; not a data value |
 | Rework attempt cap | 3 | none | **removed**; rework is geometric with the data rate (needs rate < 1) |
 | 3-shift sensitivity calendar | 24 h/day | none | **removed** |

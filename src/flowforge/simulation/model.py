@@ -14,8 +14,10 @@ Model (assumptions and limits are listed in docs/simulation-model.md):
   gives only the means). A repair waits for the running batch and removes ``capacity`` units.
 * Working calendar and horizon come from the plant data (shifts, shift hours, working days).
   Simulated time counts working hours only.
-* Transport: each vehicle is a separate resource of the data with its own position and its own
-  failures (MTBF/MTTR, non-preemptive repair). A move takes the first idle vehicle, which first
+* Transport: a batch move needs ``ceil(batch size / units_per_trip)`` vehicle trips (the trip
+  capacity declared on the flow, carried in parallel). Each vehicle is a separate resource of the
+  data with its own position and failures (MTBF/MTTR, non-preemptive repair). A trip takes the
+  first idle vehicle, which first
   drives empty from its last drop-off department to the pickup department (routed distance of
   the layout; no empty leg for a vehicle that has not moved yet), then ``load_unload + loaded
   routed distance / speed``. Speed and load/unload come from the transporter resources of the
@@ -94,6 +96,7 @@ class SimInputs:
     dept_distance_m: dict[tuple[str, str], float]  # all routed department pairs (empty legs)
     distance_m: dict[tuple[str, str], float]  # department pair -> routed metres
     move_cost_per_unit_m: dict[tuple[str, str, str], float]  # (product, from, to)
+    trips_per_move: dict[tuple[str, str, str], int]  # vehicle trips needed to move one batch
     working_hours_per_day: float
     horizon_h: float
     options: SimOptions
@@ -183,6 +186,8 @@ def build_sim_inputs(
     )
 
     flow_cost = {(f.product_id, f.from_id, f.to_id): f.handling_cost_per_unit_m for f in ds.flows}
+    flow_cap = {(f.product_id, f.from_id, f.to_id): f.units_per_trip for f in ds.flows}
+    trips: dict[tuple[str, str, str], int] = {}
     dist: dict[tuple[str, str], float] = {}
     for spec in products:
         for a, b in zip(spec.steps, spec.steps[1:], strict=False):
@@ -195,6 +200,7 @@ def build_sim_inputs(
             if not math.isfinite(d):
                 raise ValueError(f"no route between {a.department_id} and {b.department_id}")
             dist[a.department_id, b.department_id] = d
+            trips[key] = max(1, math.ceil(spec.batch_size / flow_cap[key] - 1e-9))
     used = sorted({st.department_id for spec in products for st in spec.steps})
     dept_dist: dict[tuple[str, str], float] = {}
     if speed is not None:
@@ -218,6 +224,7 @@ def build_sim_inputs(
         dept_distance_m=dept_dist,
         distance_m=dist,
         move_cost_per_unit_m=flow_cost,
+        trips_per_move=trips,
         working_hours_per_day=hours_per_day,
         horizon_h=horizon,
         options=opts,
@@ -372,14 +379,20 @@ def simulate_replication(
                 pool.release(r)
 
     def move(product: ProductSpec, a: str, b: str) -> Generator[simpy.Event, None, None]:
+        """Move one batch as ``ceil(batch / units_per_trip)`` parallel vehicle trips (flow data)."""
         dist = inputs.distance_m[a, b]
+        n_trips = inputs.trips_per_move[product.product_id, a, b]
         if env.now >= warmup:
-            moved["m"] += dist
+            moved["m"] += dist * n_trips
             moved["cost"] += (
                 product.batch_size * dist * inputs.move_cost_per_unit_m[product.product_id, a, b]
             )
         if not timed_transport:
             return
+        trip_procs = [env.process(one_trip(a, b, dist)) for _ in range(n_trips)]
+        yield env.all_of(trip_procs)
+
+    def one_trip(a: str, b: str, dist: float) -> Generator[simpy.Event, None, None]:
         assert opts.transport_speed_m_s is not None and opts.load_unload_min is not None
         speed = opts.transport_speed_m_s
         requested = env.now

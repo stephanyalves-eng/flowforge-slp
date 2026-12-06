@@ -591,3 +591,21 @@ def test_transporter_failure_needs_single_vehicle() -> None:
             mtbf_h=10.0,
             mttr_h=1.0,
         )
+
+
+def test_batch_move_uses_flow_trip_capacity(tiny_dataset: FlowForgeDataset) -> None:
+    ds = with_resources(single_product(tiny_dataset, demand=10.0), speed=1.0, load_unload=0.0)
+    halved = ds.model_copy(
+        update={
+            "flows": tuple(f.model_copy(update={"units_per_trip": 5.0}) for f in ds.flows),
+        }
+    )
+    c = cfg()
+    one = build_sim_inputs(ds, "L-S0", c)
+    two = build_sim_inputs(halved, "L-S0", c)
+    assert set(one.trips_per_move.values()) == {1}
+    assert set(two.trips_per_move.values()) == {2}
+    a = simulate_replication(one, c, 3).metrics
+    b = simulate_replication(two, c, 3).metrics
+    assert b["loaded_distance_m_per_day"] == pytest.approx(2 * a["loaded_distance_m_per_day"])
+    assert b["handling_cost_per_day"] == pytest.approx(a["handling_cost_per_day"])

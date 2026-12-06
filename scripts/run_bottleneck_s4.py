@@ -23,6 +23,7 @@ from flowforge.core.config import (
 )
 from flowforge.data.generator import generate_dataset
 from flowforge.data.ingestion import validate_all
+from flowforge.optimization.cost_sensitivity import cost_scenarios, cost_sensitivity
 from flowforge.optimization.demand_sensitivity import (
     demand_scenarios,
     demand_sensitivity,
@@ -232,6 +233,62 @@ def main(argv: list[str] | None = None) -> int:
             if rec["metric"] in HEAD:
                 sim_rows.append({"demand_scenario": sid, **rec})
     pd.DataFrame(sim_rows).to_csv(args.out / "s4_simulation_summary.csv", index=False)
+    # ---- C. cost sensitivity (unit-cost ranges declared in the data)
+    chosen = sset.selected_s3(opt.selected_relocation_budget)
+    named = {"S2": s2.assignment}
+    if chosen is not None:
+        named[chosen.scenario_id] = chosen.assignment
+    budget = opt.selected_relocation_budget
+    limit = (chosen.scenario_id, budget) if chosen and budget is not None else None
+    crows = cost_sensitivity(
+        ds,
+        opt,
+        cost_scenarios(ds, plant.families),
+        named,
+        limited=limit,
+    )
+    cdf = pd.DataFrame(
+        [
+            {
+                "scenario": cr.scenario_id,
+                "baseline_cost_per_day": cr.baseline_cost_per_day,
+                "reopt_cost_per_day": cr.reopt_cost_per_day,
+                "reopt_relocated": " ".join(cr.reopt_relocated) or "-",
+                **{f"{k}_cost_per_day": v for k, v in cr.layout_cost_per_day.items()},
+                **{f"{k}_regret_per_day": v for k, v in cr.layout_regret_per_day.items()},
+                "limited_cost_per_day": cr.limited_cost_per_day,
+                "limited_regret_per_day": cr.limited_layout_regret_per_day,
+                "limited_same_layout": (
+                    cr.limited_assignment == named[limit[0]] if limit else None
+                ),
+            }
+            for cr in crows
+        ]
+    )
+    cdf.to_csv(args.out / "s4_cost_optimization.csv", index=False)
+    names = list(named)
+    lines += [
+        "",
+        "## C. Cost sensitivity (scenarios = unit-cost ranges declared in the data)",
+        "",
+        "| Scenario | Baseline cost/day | Re-optimized cost/day | "
+        + " | ".join(f"{k} regret/day" for k in names)
+        + (f" | {limit[0]} vs best <= {limit[1]} moves (regret, same layout) |" if limit else " |"),
+        "|---|---:|---:|" + "---:|" * len(names) + ("---|" if limit else ""),
+    ]
+    for cr in crows:
+        lines.append(
+            f"| {cr.scenario_id} | {f(cr.baseline_cost_per_day, 1)} | "
+            f"{f(cr.reopt_cost_per_day, 1)} | "
+            + " | ".join(f(cr.layout_regret_per_day[k], 2) for k in names)
+            + (
+                f" | {f(cr.limited_layout_regret_per_day or 0.0, 2)}, "
+                f"{'yes' if cr.limited_assignment == named[limit[0]] else 'NO'} |"
+                if limit
+                else " |"
+            )
+        )
+    lines.append("")
     nominal_load = max(offered_load(inp0).values())
     lines += ["", f"Nominal demand: max offered load {nominal_load:.2f}."]
     (args.out / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
