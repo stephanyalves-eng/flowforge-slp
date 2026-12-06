@@ -164,3 +164,65 @@ def slp_config() -> SlpConfig:
 def dataset_expanded() -> FlowForgeDataset:
     """FF-SLP-002: 80 x 40 m plant with two spare slots."""
     return generate_dataset(load_plant_config(ROOT / "configs" / "plant_ff-slp-002.yaml"))
+
+
+@pytest.fixture(scope="session")
+def random_model_factory():  # type: ignore[no-untyped-def]
+    """Factory of small random ``CostModel`` instances for verification against enumeration."""
+    import numpy as np
+
+    from flowforge.optimization.objective import CostModel
+
+    def make(seed: int, n: int, m: int) -> CostModel:
+        rng = np.random.default_rng(seed)
+        d = rng.uniform(1.0, 50.0, size=(m, m))
+        d = np.triu(d, 1)
+        d = d + d.T
+        if m > n and rng.random() < 0.5:  # a spare slot without a route to some slot
+            spare, other = n + int(rng.integers(0, m - n)), int(rng.integers(0, m))
+            if spare != other:
+                d[spare, other] = d[other, spare] = np.inf
+        gap = np.triu(rng.uniform(0.0, 30.0, size=(m, m)), 1)
+        gap = gap + gap.T
+        flow = np.triu(rng.uniform(0.0, 10.0, size=(n, n)) * (rng.random((n, n)) < 0.7), 1)
+        flow[0, 1] = max(flow[0, 1], 1.0)  # at least one flow so the baseline cost is positive
+        rel = np.triu(rng.choice([-16.0, -4.0, 0.0, 2.0, 4.0, 8.0, 16.0], size=(n, n)), 1)
+        rel = rel + rel.T
+        allowed = rng.random((n, m)) < 0.8
+        baseline = tuple(range(n))
+        for i in range(n):
+            allowed[i, i] = True
+        reloc = rng.uniform(0.0, 6.0, size=n)
+        hard: list[tuple[int, int, float]] = []
+        if n >= 3 and rng.random() < 0.6:
+            a, b = 0, 2
+            hard.append((a, b, float(gap[baseline[a], baseline[b]]) * 0.5))
+        horizon = 10.0
+        base_cost = sum(
+            flow[i, j] * d[baseline[i], baseline[j]] for i in range(n) for j in range(i + 1, n)
+        )
+        finite = d[np.isfinite(d) & (d > 0)]
+        rel_norm = float(np.abs(np.triu(rel, 1)).sum() * finite.mean())
+        for arr in (d, gap, flow, rel, reloc):
+            arr.setflags(write=False)
+        allowed.setflags(write=False)
+        return CostModel(
+            department_ids=tuple(f"D{i:02d}" for i in range(n)),
+            slot_ids=tuple(f"S{k:02d}" for k in range(m)),
+            pair_flow_cost=flow,
+            distance_m=d,
+            rel_weight=rel,
+            allowed=allowed,
+            baseline=baseline,
+            relocation_cost=reloc,
+            hard_separations=tuple(hard),
+            slot_gap=gap,
+            alpha=float(rng.choice([0.0, 0.5, 1.0])) or 1.0,
+            beta=float(rng.choice([0.0, 0.5, 1.0])),
+            gamma=float(rng.choice([0.0, 0.5, 1.0])),
+            horizon_days=horizon,
+            handling_norm=float(base_cost * horizon),
+            rel_norm=rel_norm,
+        )
+
+    return make

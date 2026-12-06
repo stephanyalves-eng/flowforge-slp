@@ -199,16 +199,28 @@ def load_slp_config(path: Path) -> SlpConfig:
     return SlpConfig.model_validate(load_yaml(path))
 
 
-# ------------------------------------------------------------------ placeholders for later phases
+# ------------------------------------------------------------------ optimization (Phase 3)
 class OptimizationConfig(FFModel):
-    """Parameters only; the optimization engines are not implemented in the Foundation phase."""
+    """Parameters of the layout optimization (CRAFT, CP-SAT, scenarios).
+
+    The weights and cost assumptions are UNVALIDATED placeholders; use the sensitivity analysis
+    before drawing conclusions. REL weights come from ``SlpConfig`` (single source).
+    """
 
     random_seed: int = Field(ge=0)
     alpha_handling: NonNegFloat
     beta_relationship: NonNegFloat
     gamma_relocation: NonNegFloat
     solver_time_limit_s: PositiveFloat
-    relationship_weights: dict[Closeness, float]
+    horizon_days: PositiveFloat  # days over which daily handling cost is accumulated
+    relocation_cost_per_m2: NonNegFloat  # one-off currency per m2 of a relocated department
+    low_disruption_max_relocations: int = Field(ge=0)  # S3: at most this many departments move
+    craft_max_iterations: int = Field(ge=1)
+    cost_scale: int = Field(ge=1)  # CP-SAT integer scaling of objective coefficients
+
+
+def load_optimization_config(path: Path) -> OptimizationConfig:
+    return OptimizationConfig.model_validate(load_yaml(path))
 
 
 class SimulationConfig(FFModel):

@@ -14,3 +14,16 @@
 12. **Approximate distances.** SLP diagnostics use Manhattan distance between slot centroids (labelled `APPROXIMATE_MANHATTAN_CENTROID`); the corridor network, blocked routes and slot access points are not used yet.
 13. **Flow-derived closeness depends on one number**: the maximum pair flow, so a single dominant pair compresses every other ratio.
 14. **Coverage** is measured on implemented code only; the 85% target applies to domain code once engines exist.
+
+## Optimization (Phase 3)
+- All weights (alpha, beta, gamma), the horizon (240 days) and the relocation cost (150 per m2) are
+  **unvalidated placeholders**. Results change with them (see the sensitivity table in `docs/validation-report.md`).
+- Routed distance is a corridor-rectangle Manhattan model, not a measured travel path; multi-corridor
+  routes are an upper bound. No congestion, no vehicle kinematics, no aisle width effects.
+- CRAFT finds a local optimum of a swap/relocate neighbourhood only. On FF-SLP-002 it stays at the
+  baseline under alpha=beta=gamma=1 although a better layout exists.
+- CP-SAT optimality is proven for the integer-scaled model (bounded rounding error), within the slot
+  discretization; it is not optimality for the real plant.
+- Layouts are restricted to the predefined slots; continuous placement is not modelled.
+- S4 (demand sensitivity scenario) is not implemented.
+- Solver runtime is machine dependent; reported runtimes are observations, not guarantees.

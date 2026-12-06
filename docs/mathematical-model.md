@@ -62,3 +62,41 @@ Routed distances are planned for Phase 3.
 ## The relationship diagram is not a layout
 `build_relationship_graph` returns a weighted `networkx.Graph` flagged `geometric=False`. Edges carry
 closeness, REL weight, hard-constraint data and symmetric flow. Nodes carry no coordinates.
+
+# Optimization model (Phase 3)
+
+## Routed distance
+`D(k, l)` between slot access points is the shortest path over the corridor rectangles: Manhattan
+within a convex corridor rectangle, with portal nodes where corridors intersect. L-shaped legs
+crossing an obstacle are dropped. A slot without a route has `D = inf` (never 0). Distances between
+slots in different corridors use the shortest portal path (an upper bound on a true walkable route).
+
+## Objective
+With `s(i)` the slot of department `i`:
+
+- `C = sum_{i<j} (K_ij + K_ji) * D(s(i), s(j))` handling cost per day (K in currency/(m*day)).
+- `P = sum_{i<j} W_ij * D(s(i), s(j))` REL term; `W` from `slp.yaml` (negative for X, rewarding separation).
+- `R = sum_i r_i * [s(i) != baseline(i)]`, `r_i = relocation_cost_per_m2 * area_i` (one-off, fixed departments cost 0).
+- `Z = alpha * H * C / C0 + beta * P / Pn + gamma * R / C0`.
+
+`H` is the horizon in days, `C0` the baseline handling cost over the horizon, `Pn = sum |W_ij| * mean finite slot distance`.
+Handling and relocation share `C0`, so their trade-off is a currency comparison over the horizon.
+Normalization only makes terms dimensionless; `alpha, beta, gamma` are unvalidated placeholders.
+
+## Hard constraints (never traded against cost)
+Slot fit, fixed departments keep their slot, one department per slot, hard separations
+(straight-line slot gap), and finite routed distance for every pair with flow or REL weight.
+
+## CP-SAT linearization
+`x[i,k]` binary assignment; `y[i,j,k,l]` (i<j) equals `x[i,k]*x[j,l]` enforced by the marginals
+`sum_l y = x[i,k]` and `sum_k y = x[j,l]` (valid for any sign of cost). Coefficients are rounded to
+integers after multiplying by `cost_scale`; CP-SAT proves optimality of that integer model, and the
+exact float objective of the returned layout is recomputed. The difference is bounded by
+`0.5 * (number of cost terms) / cost_scale`. Single worker, fixed seed; a second solve fixes the
+objective and minimizes (fewer moves, lexicographic slot tuple) so ties resolve deterministically.
+
+## Complexity
+- Assignment with pair costs is a quadratic assignment problem: NP-hard. The CP-SAT model has
+  O(n*m) assignment variables and O(n^2*m^2) pair variables (59 and 700 on FF-SLP-002 after pruning).
+- Exhaustive enumeration: O(m!/(m-n)!) worst case. Verifier only; used when at most 50,000 feasible assignments exist.
+- CRAFT: each iteration evaluates O(n^2 + n*m) neighbours at O(n^2) cost each. Local optimum only.

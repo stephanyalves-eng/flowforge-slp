@@ -1,8 +1,12 @@
-# Parameters for the FUTURE optimization engines (not implemented in the Foundation phase).
-# Weights below are unvalidated placeholders pending sensitivity analysis.
+# Parameters for layout optimization (Phase 3). UNVALIDATED placeholder assumptions.
+# REL weights are read from configs/slp.yaml (single source).
 random_seed: 20261122
-alpha_handling: 1.0
-beta_relationship: 1.0
-gamma_relocation: 1.0
+alpha_handling: 1.0       # weight of handling cost (normalized by baseline handling cost)
+beta_relationship: 1.0    # weight of REL penalty
+gamma_relocation: 1.0     # weight of relocation cost (same currency scale as handling)
 solver_time_limit_s: 60.0
-relationship_weights: {A: 16.0, E: 8.0, I: 4.0, O: 2.0, U: 0.0, X: -16.0}
+horizon_days: 240         # 12 months x 20 working days; handling cost is accumulated over this
+relocation_cost_per_m2: 150.0   # one-off currency per m2 of a relocated department (synthetic)
+low_disruption_max_relocations: 2   # S3: at most 2 departments change slot
+craft_max_iterations: 100
+cost_scale: 1000000       # CP-SAT integer scaling of objective coefficients

@@ -18,3 +18,12 @@
 | 14 | 2026-12-06 | Flow-derived relationships use ids `FREL-*`, `source=flow_derived`, never X, never overwrite qualitative `REL-*` | Keep judgment and flow evidence separate (blueprint rule). |
 | 15 | 2026-12-06 | `geometry.layout` added with read-only helpers; `slp` imports it | Distances/gaps shared by SLP and later optimization. |
 | 16 | 2026-12-06 | Diagnostic costs use Manhattan centroid distance, labelled as approximation | Blueprint allows it only if explicitly labelled; routed distance is Phase 3. |
+
+## Phase 3 decisions
+- **Use FF-SLP-002 for optimization.** FF-SLP-001 has only 4 feasible assignments; input data was not changed to improve results.
+- **S3 = 1..K relocations (K = 2).** With 0..K relocations the optimum is the baseline itself, so S3 would duplicate S0.
+- **`OptimizationConfig` reworked.** Replaced the placeholder; `relationship_weights` removed (REL weights live in `slp.yaml`, a single source).
+- **Normalization.** Handling and relocation divided by baseline handling over the horizon (`C0`); REL by `Pn`. Keeps terms dimensionless without hiding the currency trade-off.
+- **Routing.** Corridor-rectangle Manhattan with portal nodes; unreachable is `inf`, never 0.
+- **Exact verifier.** Exhaustive enumeration independently checks CP-SAT where feasible sets are small; CRAFT and CP-SAT share one `CostModel`.
+- **Honest labels.** CRAFT is `local_optimum_only`; CP-SAT is `proven_optimal_scaled_model` only when status is OPTIMAL.

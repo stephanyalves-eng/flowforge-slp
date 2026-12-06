@@ -17,7 +17,7 @@ Core           flowforge.core (schemas, units, config, provenance, validation)
 | `data` | Synthetic generator, CSV/Parquet export with checksummed manifest, ingestion | Implemented, tested |
 | `geometry` | Slot/layout feasibility with Shapely; read-only layout helpers (`layout.py`) | Partial (no routed distances) |
 | `slp` | P-Q, From-To, flow-derived REL, space/assignment feasibility, relationship graph, diagnostics | Implemented, tested (Phase 2) |
-| `optimization` | Objective, CRAFT, CP-SAT, scenarios | Not implemented (Phase 3) |
+| `optimization` | Objective, CRAFT, CP-SAT, exhaustive verifier, scenarios S0-S3, weight sensitivity (routed distances in `geometry/routing.py`) | Implemented, tested (Phase 3); S4 not implemented |
 | `simulation` | SimPy DES, replications, statistics | Not implemented (Phase 4) |
 | `analytics` | KPIs, financials | Not implemented |
 | `reporting` | BI exports, reports | Not implemented |
