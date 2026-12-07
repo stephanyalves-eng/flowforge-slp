@@ -52,5 +52,5 @@ longer matches (`check_narration` in `source/build_video.py`).
 | Two overloaded departments | offered load D05 1.28, D06 1.11 | `offered_load.csv` |
 | Transit time per batch, under a minute | S3-K3 vs S0: −0.82 min, paired interval excludes zero | `simulation_paired.csv` |
 
-Note: `docs/case-study.md` says "13 material flows", while the dataset has 47 flow records
-(product-level). The video uses 47, matching the dataset, the app and `docs/media/posts.md`.
+Note: the dataset has 47 flow records (one per product and route) between 13 distinct department
+pairs. The video and `docs/case-study.md` use 47.

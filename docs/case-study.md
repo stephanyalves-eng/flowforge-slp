@@ -5,7 +5,8 @@
 
 ## Problem
 
-A synthetic electromechanical components plant has 10 departments, 6 products and 13 material flows.
+A synthetic electromechanical components plant has 10 departments, 6 products and 47 material flows
+(product-level flow records between 13 distinct department pairs).
 Material is moved by a shared vehicle fleet. Which departments, if any, should be relocated to cut
 handling cost, and is the investment worth it?
 
