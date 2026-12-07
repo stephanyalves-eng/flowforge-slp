@@ -1,0 +1,103 @@
+{
+  "title": "FlowForge SLP | Signal & Structure",
+  "voice_note": "Each scene is one narration take (narration/scene_<id>.mp3 with character timings); each cue is one subtitle. 'hold' adds seconds at the end of a scene.",
+  "scenes": [
+    {
+      "id": "problem",
+      "cues": [
+        {
+          "id": "01",
+          "text": "Every day, a factory moves material between departments, and every trip costs money."
+        },
+        {
+          "id": "02",
+          "text": "So which departments should move, and would the move pay back?"
+        }
+      ]
+    },
+    {
+      "id": "plant",
+      "cues": [
+        {
+          "id": "03",
+          "text": "FlowForge SLP studies that question on a synthetic plant."
+        },
+        {
+          "id": "04",
+          "text": "It has ten departments, six products and forty-seven material flows."
+        }
+      ]
+    },
+    {
+      "id": "method",
+      "cues": [
+        {
+          "id": "05",
+          "text": "Systematic layout planning turns the flows into a from-to matrix."
+        },
+        {
+          "id": "06",
+          "text": "CRAFT and a CP-SAT model search for lower handling cost."
+        },
+        {
+          "id": "07",
+          "text": "A SimPy simulation tests every layout over thirty replications."
+        }
+      ]
+    },
+    {
+      "id": "demo",
+      "cues": [
+        {
+          "id": "08",
+          "text": "The Streamlit app runs the full study and compares eight scenarios."
+        }
+      ],
+      "hold": 1.2
+    },
+    {
+      "id": "findings",
+      "cues": [
+        {
+          "id": "09",
+          "text": "The global optimum cuts planned handling cost by forty-eight percent, but moves seven departments."
+        },
+        {
+          "id": "10",
+          "text": "Moving only three cuts it by thirty-five percent."
+        },
+        {
+          "id": "11",
+          "text": "At fictitious prices, that pays back in about two point three years."
+        }
+      ]
+    },
+    {
+      "id": "simulation",
+      "cues": [
+        {
+          "id": "12",
+          "text": "Simulated lead time stays near twenty-seven hours in every layout, because queues dominate."
+        },
+        {
+          "id": "13",
+          "text": "Transit time per batch falls by less than a minute."
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "cues": [
+        {
+          "id": "14",
+          "text": "FlowForge SLP. Signal and Structure.",
+          "caption": "FlowForge SLP. Signal & Structure."
+        },
+        {
+          "id": "15",
+          "text": "All data in this project is synthetic."
+        }
+      ]
+    }
+  ]
+}

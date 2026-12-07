@@ -1,0 +1,80 @@
+1
+00:00:00,450 --> 00:00:05,553
+Every day, a factory moves material between
+departments, and every trip costs money.
+
+2
+00:00:05,593 --> 00:00:09,563
+So which departments should move, and would
+the move pay back?
+
+3
+00:00:10,363 --> 00:00:14,479
+FlowForge SLP studies that question on a
+synthetic plant.
+
+4
+00:00:14,519 --> 00:00:19,151
+It has ten departments, six products and
+forty-seven material flows.
+
+5
+00:00:19,951 --> 00:00:23,696
+Systematic layout planning turns the flows
+into a from-to matrix.
+
+6
+00:00:23,736 --> 00:00:27,469
+CRAFT and a CP-SAT model search for lower
+handling cost.
+
+7
+00:00:27,509 --> 00:00:31,618
+A SimPy simulation tests every layout over
+thirty replications.
+
+8
+00:00:32,418 --> 00:00:36,840
+The Streamlit app runs the full study and
+compares eight scenarios.
+
+9
+00:00:38,840 --> 00:00:44,329
+The global optimum cuts planned handling cost
+by forty-eight percent, but moves seven
+
+10
+00:00:44,329 --> 00:00:45,104
+departments.
+
+11
+00:00:45,144 --> 00:00:48,413
+Moving only three cuts it by thirty-five
+percent.
+
+12
+00:00:48,453 --> 00:00:53,201
+At fictitious prices, that pays back in about
+two point three years.
+
+13
+00:00:54,001 --> 00:00:58,807
+Simulated lead time stays near twenty-seven
+hours in every layout, because queues
+
+14
+00:00:58,807 --> 00:00:59,341
+dominate.
+
+15
+00:00:59,434 --> 00:01:02,510
+Transit time per batch falls by less than a
+minute.
+
+16
+00:01:03,310 --> 00:01:06,490
+FlowForge SLP. Signal & Structure.
+
+17
+00:01:06,630 --> 00:01:09,126
+All data in this project is synthetic.
