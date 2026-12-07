@@ -7,6 +7,12 @@ optimization, and discrete-event simulation.
 synthetic dataset generator, the simplified SLP engine (From-To, REL, space feasibility,
 diagnostics), docs, and CI exist. Routed distances, a data-only handling-cost objective, CRAFT, CP-SAT and the relocation/cost frontier exist (`scripts/run_optimization.py`, see `docs/validation-report.md`). A SimPy simulation of the scenarios (replications, common random numbers, paired differences) exists (`scripts/run_simulation.py`, see `docs/simulation-report.md`). Bottleneck what-if and S4 demand and cost sensitivity are in `docs/bottleneck-and-s4-report.md`; the vehicle travel (empty legs) study is in `docs/transport-study.md` (`scripts/run_transport_study.py`). Dispatch and waiting-point policies are compared in `docs/dispatch-study.md`. S3 is fixed at K3 (owner decision). A Streamlit app (7 pages, `uv run streamlit run app/Home.py`; build the study first with `scripts/build_study.py`), an analytics layer (DuckDB, KPIs) and a Power BI star-schema export (`scripts/export_dashboard.py`, specification in `docs/powerbi-spec.md`) exist. The Data Manager simulates any valid dataset with editable run settings, prices for investment and payback are fictitious dataset values (schema 1.3.0), and the app follows SA Design System 2.0. The Power BI report is generated under `dashboards/powerbi` (see its README). All data is **synthetic**; nothing here is a measurement of a real plant.
 
+## Video walkthrough
+
+[![Video walkthrough: FlowForge SLP](docs/media/video/flowforge-slp-portfolio-thumbnail.png)](docs/media/video/flowforge-slp-portfolio.mp4)
+
+A 70-second narrated walkthrough of the problem, method, Streamlit app, findings and simulation check ([MP4](docs/media/video/flowforge-slp-portfolio.mp4), English subtitles in [SRT](docs/media/video/flowforge-slp-portfolio.en.srt) and [VTT](docs/media/video/flowforge-slp-portfolio.en.vtt)). The script, with the source of every figure, is in [docs/media/video](docs/media/video/flowforge-slp-portfolio-script.md). All data is synthetic.
+
 ## Quick start
 
 ```powershell
